@@ -46,29 +46,53 @@ export async function gemini<T>(opciones: {
   esquema: Record<string, unknown>;
   temperatura?: number;
 }): Promise<T> {
-  const clave = Deno.env.get("GEMINI_API_KEY");
-  if (!clave) throw new Error("Falta el secreto GEMINI_API_KEY en Supabase.");
-  const modelo = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
+  const clave = Deno.env.get("GEMINI_API_KEY")?.trim();
+  if (!clave) throw new ErrorVisible("Falta configurar la clave de la IA (secreto GEMINI_API_KEY en Supabase).", 500);
+
+  // Google retira modelos con el tiempo: se prueba el configurado, luego el alias que siempre apunta al Flash vigente.
+  const modelos = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash"]
+    .filter((m): m is string => !!m))];
 
   const partes: unknown[] = (opciones.imagenes ?? []).map((i) => ({ inline_data: { mime_type: i.mime, data: i.base64 } }));
   partes.push({ text: opciones.texto });
-
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: opciones.instrucciones }] },
-      contents: [{ role: "user", parts: partes }],
-      generationConfig: {
-        temperature: opciones.temperatura ?? 0.4,
-        responseMimeType: "application/json",
-        responseSchema: opciones.esquema,
-      },
-    }),
+  const cuerpo = JSON.stringify({
+    system_instruction: { parts: [{ text: opciones.instrucciones }] },
+    contents: [{ role: "user", parts: partes }],
+    generationConfig: {
+      temperature: opciones.temperatura ?? 0.4,
+      responseMimeType: "application/json",
+      responseSchema: opciones.esquema,
+    },
   });
 
-  if (r.status === 429) throw new ErrorVisible("La IA gratuita está ocupada (límite por minuto). Intenta en un momento.", 429);
-  if (!r.ok) throw new Error(`Gemini respondió ${r.status}: ${(await r.text()).slice(0, 400)}`);
+  let r: Response | null = null;
+  let detalle = "";
+  for (const modelo of modelos) {
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
+      body: cuerpo,
+    });
+    if (r.status !== 404) break;                     // 404 = modelo inexistente o retirado: probar el siguiente
+    detalle = await r.text();
+    console.warn(`Modelo ${modelo} no disponible: ${detalle.slice(0, 200)}`);
+  }
+  if (!r) throw new Error("Sin modelos configurados.");
+
+  if (r.status === 429) throw new ErrorVisible("La IA gratuita está ocupada (límite por minuto o por día). Intenta en un momento.", 429);
+  if (!r.ok) {
+    detalle = detalle || await r.text();
+    console.error(`Gemini respondió ${r.status}: ${detalle.slice(0, 600)}`);
+    let mensaje = "";
+    try { mensaje = JSON.parse(detalle)?.error?.message ?? ""; } catch { /* respuesta no JSON */ }
+    if (r.status === 400 && /api key/i.test(mensaje)) {
+      throw new ErrorVisible("La clave de Gemini no es válida. Revisa el secreto GEMINI_API_KEY en Supabase.", 502);
+    }
+    if (r.status === 403) {
+      throw new ErrorVisible("Google rechazó la clave de Gemini (403). Verifica que la API de Gemini esté habilitada para esa clave.", 502);
+    }
+    throw new ErrorVisible(`La IA respondió con error ${r.status}${mensaje ? `: ${mensaje.slice(0, 200)}` : ""}.`, 502);
+  }
   const datos = await r.json();
   const texto = datos?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
   if (!texto) throw new ErrorVisible("La IA no devolvió respuesta (puede haber bloqueado la imagen). Prueba con otra foto.", 422);
