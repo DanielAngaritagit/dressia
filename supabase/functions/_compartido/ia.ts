@@ -50,8 +50,10 @@ export async function gemini<T>(opciones: {
   if (!clave) throw new ErrorVisible("Falta configurar la clave de la IA (secreto GEMINI_API_KEY en Supabase).", 500);
 
   // Google retira modelos con el tiempo: se prueba el configurado, luego el alias que siempre apunta al Flash vigente.
-  const modelos = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash"]
+  // Si el modelo está saturado (503), se pasa a Flash-Lite, que suele tener capacidad libre.
+  const modelos = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"]
     .filter((m): m is string => !!m))];
+  const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
   const partes: unknown[] = (opciones.imagenes ?? []).map((i) => ({ inline_data: { mime_type: i.mime, data: i.base64 } }));
   partes.push({ text: opciones.texto });
@@ -67,18 +69,30 @@ export async function gemini<T>(opciones: {
 
   let r: Response | null = null;
   let detalle = "";
-  for (const modelo of modelos) {
-    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
-      body: cuerpo,
-    });
-    if (r.status !== 404) break;                     // 404 = modelo inexistente o retirado: probar el siguiente
-    detalle = await r.text();
-    console.warn(`Modelo ${modelo} no disponible: ${detalle.slice(0, 200)}`);
+  modelos: for (const modelo of modelos) {
+    // Hasta 2 intentos por modelo ante saturación temporal (503/500), con espera creciente.
+    for (let intento = 0; intento < 2; intento++) {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
+        body: cuerpo,
+      });
+      if (r.status === 404) {                        // modelo inexistente o retirado: probar el siguiente
+        detalle = await r.text();
+        console.warn(`Modelo ${modelo} no disponible: ${detalle.slice(0, 200)}`);
+        continue modelos;
+      }
+      if (r.status !== 503 && r.status !== 500) break modelos;
+      detalle = await r.text();
+      console.warn(`Modelo ${modelo} saturado (${r.status}), intento ${intento + 1}`);
+      await espera(1500 * (intento + 1));
+    }
   }
   if (!r) throw new Error("Sin modelos configurados.");
 
+  if (r.status === 503 || r.status === 500) {
+    throw new ErrorVisible("La IA de Google está saturada en este momento. Intenta de nuevo en un minuto.", 503);
+  }
   if (r.status === 429) throw new ErrorVisible("La IA gratuita está ocupada (límite por minuto o por día). Intenta en un momento.", 429);
   if (!r.ok) {
     detalle = detalle || await r.text();

@@ -19,7 +19,7 @@ class PantallaNuevaPrenda extends StatefulWidget {
 }
 
 class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
-  Uint8List? _original, _recorte;
+  Uint8List? _original, _recorte, _jpegIA;
   final _prenda = Prenda(categoria: Categoria.superior, foto: '');
   String? _paso; // texto del proceso en curso
   String? _avisoIA;
@@ -42,25 +42,46 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
         _paso = 'Quitando el fondo y reconociendo la prenda…';
       });
       // Fondo e IA en paralelo: la IA recibe una versión pequeña de la foto original.
-      final resultados = await Future.wait([
+      _jpegIA = await Imagenes.jpeg(jpeg, lado: 768, calidad: 80);
+      final resultados = await Future.wait<Object?>([
         quitarFondo(jpeg).then((png) async => png == null ? null : await Imagenes.pngRecorte(png)),
-        Imagenes.jpeg(jpeg, lado: 768, calidad: 80).then(ServicioIA.instancia.clasificar).then<Object?>((f) => f, onError: (Object e) => e),
+        _clasificar(_jpegIA!),
       ]);
-      final recorte = resultados[0] as Uint8List?;
-      final ficha = resultados[1];
       setState(() {
-        _recorte = recorte;
-        if (ficha is Map<String, dynamic>) {
-          _prenda.aplicarFicha(ficha);
-        } else {
-          _avisoIA = ficha is ErrorIA ? ficha.mensaje : 'No se pudo reconocer la prenda; completa la ficha a mano.';
-        }
+        _recorte = resultados[0] as Uint8List?;
+        _aplicarFicha(resultados[1]);
       });
     } catch (e) {
       if (mounted) avisar(context, 'No se pudo procesar la foto: $e', error: true);
     } finally {
       if (mounted) setState(() => _paso = null);
     }
+  }
+
+  /// Devuelve la ficha (Map) o el error, sin lanzar: la prenda se puede guardar aunque la IA falle.
+  Future<Object?> _clasificar(Uint8List jpeg) =>
+      ServicioIA.instancia.clasificar(jpeg).then<Object?>((f) => f, onError: (Object e) => e);
+
+  void _aplicarFicha(Object? ficha) {
+    if (ficha is Map<String, dynamic>) {
+      _prenda.aplicarFicha(ficha);
+      _avisoIA = null;
+    } else {
+      _avisoIA = ficha is ErrorIA ? ficha.mensaje : 'No se pudo reconocer la prenda; completa la ficha a mano.';
+    }
+  }
+
+  /// Vuelve a pedir la ficha a la IA con la misma foto (útil si Google estaba saturado).
+  Future<void> _reintentarIA() async {
+    if (_jpegIA == null) return;
+    setState(() => _paso = 'Consultando de nuevo a la IA…');
+    final ficha = await _clasificar(_jpegIA!);
+    if (!mounted) return;
+    setState(() {
+      _aplicarFicha(ficha);
+      _paso = null;
+    });
+    if (_avisoIA == null) avisar(context, 'Ficha completada por la IA.');
   }
 
   Future<void> _guardar() async {
@@ -149,7 +170,20 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
                   if (_avisoIA != null)
                     Card(
                       color: t.colorScheme.tertiaryContainer,
-                      child: Padding(padding: const EdgeInsets.all(12), child: Text(_avisoIA!)),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 8, 4),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Text(_avisoIA!, style: TextStyle(color: t.colorScheme.onTertiaryContainer)),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: _reintentarIA,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Reintentar IA'),
+                            ),
+                          ),
+                        ]),
+                      ),
                     ),
                   if (_recorte == null)
                     Padding(
