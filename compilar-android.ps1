@@ -1,6 +1,6 @@
 # Compila el APK de Android (release) y lo publica para el celular. Requiere config.json.
 # Resultado: build\app\outputs\flutter-apk\app-release.apk, copiado como MiArmario.apk a OneDrive.
-# Además lo sube a Firebase App Distribution (grupo «yo», mismo proyecto que Visión): la app App Tester
+# Además lo sube a Firebase App Distribution (proyecto propio mi-armario-54770, grupo «yo»): la app App Tester
 # del celular avisa la actualización. Con -SinFirebase no se sube.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -16,11 +16,12 @@ if ($env:OneDrive -and (Test-Path $env:OneDrive)) {
   Write-Host "Listo: $apk (copiado a $env:OneDrive\MiArmario.apk)"
 } else { Write-Host "Listo: $apk" }
 
-# Firebase App Distribution (proyecto vision-513105, app «Mi Armario»)
-$appId = '1:1091267555355:android:d0e6f0994b3f4f4b93c8be'
+# Firebase App Distribution (proyecto mi-armario-54770, app «Mi Armario»)
+$proyecto = 'mi-armario-54770'
+$appId = '1:1000849311414:android:b33a22f6e5d74462264817'
 if ($args -notcontains '-SinFirebase' -and (Get-Command firebase -ErrorAction SilentlyContinue)) {
   $notas = (git -C $PSScriptRoot log -1 --format=%s 2>$null) + " (versión $build)"
-  firebase appdistribution:distribute $apk --app $appId --project vision-513105 --groups yo --release-notes $notas
+  firebase appdistribution:distribute $apk --app $appId --project $proyecto --groups yo --release-notes $notas
   if ($LASTEXITCODE -eq 0) { Write-Host "Subida a Firebase App Distribution: el celular avisará la actualización." }
   else { Write-Host "No se pudo subir a Firebase (¿falta «firebase login» o el grupo «yo»?). El APK de OneDrive sí está listo." }
 }

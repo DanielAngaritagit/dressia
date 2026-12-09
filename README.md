@@ -28,7 +28,7 @@ Web PC ──────────┘   (gratis)          └─ Edge Functio
 | Servicio | Para qué | Por qué |
 |---|---|---|
 | Supabase | Datos, fotos, login, sincronización e IA | Único gratuito sin tarjeta que guarda fotos y sincroniza en vivo |
-| Firebase App Distribution | Instalar y actualizar la APK en el celular | Igual que Visión (proyecto `vision-513105`, grupo «yo») |
+| Firebase App Distribution | Instalar y actualizar la APK en el celular | Igual que Visión, en un proyecto propio (`mi-armario-54770`, grupo «yo») |
 | Render (sitio estático) | Versión del PC accesible desde cualquier computador | Los sitios estáticos de Render no se duermen |
 
 Firebase Storage y Cloud Functions exigen el plan de pago desde 2024, por eso las fotos y la IA van en Supabase.
