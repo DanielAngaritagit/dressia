@@ -9,8 +9,13 @@ if (-not (Test-Path config.json)) { throw 'Falta config.json (copie config.examp
 
 # Número de versión que siempre sube (cantidad de commits): el celular reconoce cada APK como actualización
 $build = [int](git -C $PSScriptRoot rev-list --count HEAD 2>$null) + 1
-flutter build apk --release --build-number=$build --dart-define-from-file=config.json
-$apk = "$PSScriptRoot\build\app\outputs\flutter-apk\app-release.apk"
+# Flutter escribe avisos por stderr (p. ej. versión del SDK de Android): en Windows PowerShell 5.1 eso
+# no debe cortar el script; lo que cuenta es su código de salida.
+$ErrorActionPreference = 'Continue'
+flutter build apk --release --build-number=$build --dart-define-from-file=config.json 2>&1 | ForEach-Object { "$_" }
+if ($LASTEXITCODE -ne 0) { throw "flutter build apk falló (código $LASTEXITCODE)." }
+$ErrorActionPreference = 'Stop'
+$apk ="$PSScriptRoot\build\app\outputs\flutter-apk\app-release.apk"
 if ($env:OneDrive -and (Test-Path $env:OneDrive)) {
   Copy-Item $apk "$env:OneDrive\DRESS3D.apk" -Force
   Write-Host "Listo: $apk (copiado a $env:OneDrive\DRESS3D.apk)"

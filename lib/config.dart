@@ -1,6 +1,12 @@
 /// Configuración que llega al compilar con `--dart-define-from-file=config.json` (fuera del repositorio).
 class Config {
-  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const _supabaseUrlCruda = String.fromEnvironment('SUPABASE_URL');
+
+  /// Sólo el origen (https://xxxx.supabase.co): tolera que se haya copiado con /rest/v1/ u otra ruta.
+  static String get supabaseUrl {
+    final u = Uri.tryParse(_supabaseUrlCruda.trim());
+    return (u == null || !u.hasScheme) ? _supabaseUrlCruda.trim() : u.origin;
+  }
   static const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
   /// Único correo que puede usar la versión web (PC).
