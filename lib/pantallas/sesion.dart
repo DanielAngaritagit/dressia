@@ -1,31 +1,20 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../config.dart';
 import 'inicio.dart';
 
-/// Decide qué mostrar según la sesión. En la versión web (PC) sólo entra el correo del dueño.
+/// Decide qué mostrar según la sesión. App y web admiten a cualquier usuario con cuenta: el servidor
+/// sólo deja crear cuenta a los correos invitados (tabla `invitados`) y cada uno ve únicamente lo suyo.
+/// La web sirve para el PC del dueño y para invitados con iPhone (instalada desde Safari).
 class PuertaSesion extends StatelessWidget {
   const PuertaSesion({super.key});
-
-  static bool permitido(User u) =>
-      !kIsWeb || Config.correoDueno.isEmpty || u.email?.toLowerCase() == Config.correoDueno.toLowerCase();
 
   @override
   Widget build(BuildContext context) {
     final auth = Supabase.instance.client.auth;
     return StreamBuilder<AuthState>(
       stream: auth.onAuthStateChange,
-      builder: (context, _) {
-        final u = auth.currentUser;
-        if (u == null) return const PantallaSesion();
-        if (!permitido(u)) {
-          auth.signOut();
-          return const PantallaSesion(aviso: 'La versión de computador es de uso exclusivo del dueño. Usa la app del celular.');
-        }
-        return const Inicio();
-      },
+      builder: (context, _) => auth.currentUser == null ? const PantallaSesion() : const Inicio(),
     );
   }
 }

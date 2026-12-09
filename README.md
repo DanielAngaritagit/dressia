@@ -2,6 +2,7 @@
 
 Armario digital con asesor de moda. App de **Android** y versión **web para el PC** (sólo el dueño),
 sincronizadas en vivo con Supabase. Uso privado: el dueño y los amigos que él invite.
+En **iPhone** se usa la versión web: Safari → *Compartir* → *Añadir a pantalla de inicio* (no hay app nativa: exigiría Mac y cuenta de Apple Developer de pago).
 
 **Fase 1 (esta versión)**
 - Subir prendas y accesorios: el fondo se quita **en el dispositivo** (Android: ML Kit; web: modelo en el navegador)
@@ -29,13 +30,13 @@ Web PC ──────────┘   (gratis)          └─ Edge Functio
 |---|---|---|
 | Supabase | Datos, fotos, login, sincronización e IA | Único gratuito sin tarjeta que guarda fotos y sincroniza en vivo |
 | Firebase App Distribution | Instalar y actualizar la APK en el celular | Igual que Visión, en un proyecto propio (`mi-armario-54770`, grupo «yo») |
-| Render (sitio estático) | Versión del PC accesible desde cualquier computador | Los sitios estáticos de Render no se duermen |
+| Render (sitio estático) | Versión web: PC del dueño e invitados con iPhone | Los sitios estáticos de Render no se duermen |
 
 Firebase Storage y Cloud Functions exigen el plan de pago desde 2024, por eso las fotos y la IA van en Supabase.
 Supabase gratis pausa el proyecto tras 7 días sin uso; se reactiva con un clic en su panel.
 
 - Cada usuario sólo ve lo suyo (Row Level Security). El registro sólo admite correos de la tabla `invitados`.
-- La web sólo deja entrar a `CORREO_DUENO`.
+- App y web admiten a cualquier invitado. `CORREO_DUENO` sólo define quién ve la sección **Invitados** en el Perfil.
 - Cuota de IA por usuario: 60 consultas al día (`IA_LIMITE_DIARIO`), para no agotar el plan gratuito de Gemini.
 
 ## Puesta en marcha
