@@ -18,7 +18,9 @@ export class ErrorVisible extends Error {
 
 /** Cliente de Supabase que actúa COMO el usuario (respeta las reglas de seguridad de la base). */
 export async function usuarioDe(req: Request): Promise<{ supabase: SupabaseClient; uid: string }> {
-  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  // Clave pública del proyecto (anon heredada o publishable nueva); la identidad la da el token del usuario.
+  const clavePublica = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, clavePublica, {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
   });
   const { data, error } = await supabase.auth.getUser();

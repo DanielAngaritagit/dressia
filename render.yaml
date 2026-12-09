@@ -10,7 +10,7 @@ services:
     envVars:
       - key: SUPABASE_URL
         sync: false
-      - key: SUPABASE_ANON_KEY          # clave anon/publishable (pública por diseño; la seguridad está en RLS)
+      - key: SUPABASE_PUBLISHABLE_KEY          # sb_publishable_... (pública por diseño; la seguridad está en RLS). NUNCA la secret key
         sync: false
       - key: CORREO_DUENO
         sync: false

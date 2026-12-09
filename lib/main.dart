@@ -8,7 +8,7 @@ import 'tema.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (Config.completa) {
-    await Supabase.initialize(url: Config.supabaseUrl, publishableKey: Config.supabaseAnonKey);
+    await Supabase.initialize(url: Config.supabaseUrl, publishableKey: Config.supabasePublishableKey);
   }
   runApp(const AppArmario());
 }

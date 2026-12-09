@@ -12,10 +12,10 @@ flutter config --no-analytics --no-cli-animations >/dev/null
 flutter --version
 
 : "${SUPABASE_URL:?Falta SUPABASE_URL}"
-: "${SUPABASE_ANON_KEY:?Falta SUPABASE_ANON_KEY}"
+: "${SUPABASE_PUBLISHABLE_KEY:?Falta SUPABASE_PUBLISHABLE_KEY}"
 : "${CORREO_DUENO:?Falta CORREO_DUENO}"
-printf '{"SUPABASE_URL":"%s","SUPABASE_ANON_KEY":"%s","CORREO_DUENO":"%s"}' \
-  "$SUPABASE_URL" "$SUPABASE_ANON_KEY" "$CORREO_DUENO" > config.json
+printf '{"SUPABASE_URL":"%s","SUPABASE_PUBLISHABLE_KEY":"%s","CORREO_DUENO":"%s"}' \
+  "$SUPABASE_URL" "$SUPABASE_PUBLISHABLE_KEY" "$CORREO_DUENO" > config.json
 
 flutter pub get
 flutter build web --release --dart-define-from-file=config.json

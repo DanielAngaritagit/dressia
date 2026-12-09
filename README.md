@@ -50,14 +50,15 @@ Supabase gratis pausa el proyecto tras 7 días sin uso; se reactiva con un clic 
 3. **Funciones de IA** (una sola vez, desde esta carpeta):
    ```bash
    npx supabase login
-   npx supabase functions deploy clasificar-prenda analizar-perfil sugerir-conjuntos --project-ref SU_REF
+   npx supabase functions deploy clasificar-prenda analizar-perfil sugerir-conjuntos --project-ref SU_REF --no-verify-jwt
    ```
-   y en **Edge Functions → Secrets** agregue `GEMINI_API_KEY` (de https://aistudio.google.com/apikey).
+   (`--no-verify-jwt`: con las claves nuevas de Supabase la sesión se valida dentro de cada función con
+   `auth.getUser()`; sin token válido responden 401) y en **Edge Functions → Secrets** agregue `GEMINI_API_KEY` (de https://aistudio.google.com/apikey).
    Opcionales: `GEMINI_MODEL` (por defecto `gemini-2.5-flash`) e `IA_LIMITE_DIARIO`.
-4. Copie `config.example.json` a `config.json` y complételo (URL y clave *anon/publishable* de
+4. Copie `config.example.json` a `config.json` y complételo (URL y clave **Publishable** (`sb_publishable_…`, nunca la *secret*) de
    **Project Settings → API**, y su correo).
 5. **PC en Render:** New → Blueprint → este repositorio (lee `render.yaml`) y complete `SUPABASE_URL`,
-   `SUPABASE_ANON_KEY` y `CORREO_DUENO`. El build descarga Flutter y compila la web (unos minutos).
+   `SUPABASE_PUBLISHABLE_KEY` y `CORREO_DUENO`. El build descarga Flutter y compila la web (unos minutos).
    En Chrome/Edge: menú → *Instalar app* para tenerla como aplicación.
    Prueba local sin Render: `./compilar-web.ps1` → http://localhost/armario-web/
 6. **Celular:** `./compilar-android.ps1` → sube la APK a Firebase App Distribution (App Tester avisa la
