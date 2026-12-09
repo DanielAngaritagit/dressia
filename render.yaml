@@ -1,0 +1,32 @@
+# Versión web (PC) como sitio estático de Render: no se duerme y abre al instante.
+# New → Blueprint → este repositorio. Sólo entra el correo CORREO_DUENO (lo valida la app).
+services:
+  - type: web
+    name: mi-armario
+    runtime: static
+    buildCommand: bash scripts/render-build.sh
+    staticPublishPath: build/web
+    autoDeploy: true
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY          # clave anon/publishable (pública por diseño; la seguridad está en RLS)
+        sync: false
+      - key: CORREO_DUENO
+        sync: false
+      - key: FLUTTER_VERSION
+        value: "3.47.9"
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      # La app (main.dart.js) cambia en cada despliegue: que el navegador revise si hay versión nueva
+      - path: /*
+        name: Cache-Control
+        value: no-cache

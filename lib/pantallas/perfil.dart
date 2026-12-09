@@ -1,0 +1,304 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config.dart';
+import '../estado.dart';
+import '../modelos.dart';
+import '../servicios/ia.dart';
+import '../servicios/imagenes.dart';
+import '../servicios/repositorio.dart';
+import '../widgets/comunes.dart';
+
+/// Perfil corporal + análisis de estilo (tipo de cuerpo, subtono, paleta) + invitados (sólo el dueño).
+class PantallaPerfil extends StatefulWidget {
+  const PantallaPerfil({super.key});
+
+  @override
+  State<PantallaPerfil> createState() => _PantallaPerfilState();
+}
+
+class _PantallaPerfilState extends State<PantallaPerfil> {
+  final _altura = TextEditingController(), _peso = TextEditingController(), _edad = TextEditingController();
+  String? _genero;
+  List<String> _estilos = [];
+  String? _cargadoDe; // id del perfil ya volcado en el formulario
+  bool _guardando = false, _analizando = false;
+
+  void _cargar(Perfil p) {
+    if (_cargadoDe == p.id) return;
+    _cargadoDe = p.id;
+    _altura.text = p.alturaCm?.toString() ?? '';
+    _peso.text = p.pesoKg?.toString() ?? '';
+    _edad.text = p.edad?.toString() ?? '';
+    _genero = p.genero;
+    _estilos = [...p.estilos];
+  }
+
+  Future<void> _guardar(Perfil p) async {
+    p
+      ..alturaCm = int.tryParse(_altura.text)
+      ..pesoKg = double.tryParse(_peso.text.replaceAll(',', '.'))
+      ..edad = int.tryParse(_edad.text)
+      ..genero = _genero
+      ..estilos = _estilos;
+    setState(() => _guardando = true);
+    try {
+      await Repositorio.instancia.guardarPerfil(p);
+      if (mounted) avisar(context, 'Perfil guardado.');
+    } catch (_) {
+      if (mounted) avisar(context, 'Revisa los datos: altura 80–250 cm, peso 20–300 kg.', error: true);
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  Future<void> _foto(Perfil p) async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2048, maxHeight: 2048);
+    if (x == null) return;
+    try {
+      final jpeg = await Imagenes.jpeg(await x.readAsBytes(), lado: 1280);
+      final anterior = p.fotoCuerpo;
+      p.fotoCuerpo = await Repositorio.instancia.subirFoto(jpeg, carpeta: 'cuerpo', extension: 'jpg');
+      await Repositorio.instancia.guardarPerfil(p);
+      if (anterior != null) Repositorio.instancia.borrarFoto(anterior).ignore();
+      if (mounted) avisar(context, 'Foto actualizada.');
+    } catch (_) {
+      if (mounted) avisar(context, 'No se pudo subir la foto.', error: true);
+    }
+  }
+
+  Future<void> _analizar(Perfil p) async {
+    await _guardar(p);
+    if (!p.completo) {
+      if (mounted) avisar(context, 'Ingresa al menos tu altura y tu peso.', error: true);
+      return;
+    }
+    setState(() => _analizando = true);
+    try {
+      Uint8List? jpeg;
+      if (p.fotoCuerpo != null) {
+        final bytes = await Supabase.instance.client.storage.from('armario').download(p.fotoCuerpo!);
+        jpeg = await Imagenes.jpeg(bytes, lado: 768, calidad: 80);
+      }
+      await ServicioIA.instancia.analizarPerfil(jpeg);
+      if (mounted) avisar(context, 'Análisis listo.');
+    } on ErrorIA catch (e) {
+      if (mounted) avisar(context, e.mensaje, error: true);
+    } catch (_) {
+      if (mounted) avisar(context, 'No se pudo completar el análisis.', error: true);
+    } finally {
+      if (mounted) setState(() => _analizando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final datos = Armario.de(context);
+    final p = datos.perfil;
+    final t = Theme.of(context);
+    final correo = Supabase.instance.client.auth.currentUser?.email ?? '';
+    final esDueno = Config.correoDueno.isNotEmpty && correo.toLowerCase() == Config.correoDueno.toLowerCase();
+    if (p == null) return Scaffold(appBar: AppBar(title: const Text('Perfil')), body: const Center(child: CircularProgressIndicator()));
+    _cargar(p);
+
+    Widget seccion(String titulo, List<Widget> hijos) => Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(titulo, style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
+              ...hijos,
+            ]),
+          ),
+        );
+
+    final datosCuerpo = seccion('Tus datos', [
+      Row(children: [
+        Expanded(child: TextField(controller: _altura, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Altura', suffixText: 'cm'))),
+        const SizedBox(width: 12),
+        Expanded(child: TextField(controller: _peso, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Peso', suffixText: 'kg'))),
+        const SizedBox(width: 12),
+        Expanded(child: TextField(controller: _edad, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Edad'))),
+      ]),
+      const SizedBox(height: 12),
+      SegmentedButton<String>(
+        emptySelectionAllowed: true,
+        segments: const [
+          ButtonSegment(value: 'femenino', label: Text('Femenino')),
+          ButtonSegment(value: 'masculino', label: Text('Masculino')),
+          ButtonSegment(value: 'otro', label: Text('Otro')),
+        ],
+        selected: {?_genero},
+        onSelectionChanged: (s) => setState(() => _genero = s.isEmpty ? null : s.first),
+      ),
+      const SizedBox(height: 12),
+      Text('Estilos que te gustan', style: t.textTheme.titleSmall),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final e in estilosDisponibles)
+          FilterChip(
+            label: Text(e),
+            selected: _estilos.contains(e),
+            onSelected: (s) => setState(() => s ? _estilos.add(e) : _estilos.remove(e)),
+          ),
+      ]),
+      const SizedBox(height: 16),
+      FilledButton.tonal(onPressed: _guardando ? null : () => _guardar(p), child: const Text('Guardar datos')),
+    ]);
+
+    final fotoCuerpo = seccion('Foto de cuerpo completo (opcional)', [
+      AspectRatio(
+        aspectRatio: .75,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: p.fotoCuerpo == null
+              ? ColoredBox(color: t.colorScheme.surfaceContainerHighest, child: Icon(Icons.accessibility_new, size: 64, color: t.colorScheme.outline))
+              : FotoPrivada(p.fotoCuerpo!, ajuste: BoxFit.cover),
+        ),
+      ),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(onPressed: () => _foto(p), icon: const Icon(Icons.upload_outlined), label: Text(p.fotoCuerpo == null ? 'Subir foto' : 'Cambiar foto')),
+      const SizedBox(height: 8),
+      Text(
+        'Privacidad: la foto se guarda en tu armario privado. Sólo se envía a la IA de Google (Gemini) cuando pides el análisis de estilo.',
+        style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+      ),
+    ]);
+
+    final a = p.analisis;
+    final analisis = seccion('Tu análisis de estilo', [
+      if (a == null)
+        Text('Descubre tu tipo de cuerpo, tu subtono de piel y los colores y cortes que más te favorecen.', style: t.textTheme.bodyMedium)
+      else ...[
+        Text('${a['tipo_cuerpo']} · subtono ${a['subtono']} · contraste ${a['contraste']}', style: t.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text('${a['descripcion']}'),
+        const SizedBox(height: 12),
+        Text('Tu paleta', style: t.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final c in (a['paleta'] as List? ?? []))
+            Tooltip(
+              message: '${c['nombre']}',
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: colorDeHex('${c['hex']}'), borderRadius: BorderRadius.circular(10), border: Border.all(color: t.colorScheme.outlineVariant)),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 12),
+        Text('Te favorecen', style: t.textTheme.titleSmall),
+        for (final s in (a['siluetas'] as List? ?? [])) Text('• $s'),
+        const SizedBox(height: 8),
+        Text('Consejos', style: t.textTheme.titleSmall),
+        for (final s in (a['consejos'] as List? ?? [])) Text('• $s'),
+      ],
+      const SizedBox(height: 16),
+      FilledButton.icon(
+        onPressed: _analizando ? null : () => _analizar(p),
+        icon: _analizando ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
+        label: Text(a == null ? 'Analizar mi estilo' : 'Actualizar análisis'),
+      ),
+    ]);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Perfil'),
+        actions: [
+          IconButton(tooltip: 'Cerrar sesión', icon: const Icon(Icons.logout), onPressed: () => Supabase.instance.client.auth.signOut()),
+        ],
+      ),
+      body: LayoutBuilder(builder: (context, c) {
+        final columnas = c.maxWidth >= 900;
+        final izquierda = [datosCuerpo, if (esDueno) const _Invitados()];
+        final derecha = [fotoCuerpo, analisis];
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: columnas
+                  ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: Column(children: izquierda)),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(children: derecha)),
+                    ])
+                  : Column(children: [datosCuerpo, fotoCuerpo, analisis, if (esDueno) const _Invitados()]),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+}
+
+/// Invitaciones: sólo el dueño puede agregar los correos que pueden crear cuenta.
+class _Invitados extends StatefulWidget {
+  const _Invitados();
+
+  @override
+  State<_Invitados> createState() => _InvitadosState();
+}
+
+class _InvitadosState extends State<_Invitados> {
+  late Future<List<Map<String, dynamic>>> _lista = Repositorio.instancia.invitados();
+  final _correo = TextEditingController();
+
+  Future<void> _invitar() async {
+    final c = _correo.text.trim();
+    if (!c.contains('@')) return;
+    try {
+      await Repositorio.instancia.invitar(c);
+      _correo.clear();
+      setState(() => _lista = Repositorio.instancia.invitados());
+    } catch (_) {
+      if (mounted) avisar(context, 'No se pudo invitar (¿ya estaba invitado?).', error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Invitados', style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text('Sólo estos correos pueden crear cuenta. Cada persona ve únicamente su propio armario.', style: t.textTheme.bodySmall),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: TextField(controller: _correo, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(hintText: 'correo@ejemplo.com', isDense: true))),
+            const SizedBox(width: 8),
+            FilledButton(onPressed: _invitar, child: const Text('Invitar')),
+          ]),
+          FutureBuilder(
+            future: _lista,
+            builder: (context, s) => Column(children: [
+              for (final i in s.data ?? <Map<String, dynamic>>[])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(i['es_dueno'] == true ? Icons.verified_user_outlined : Icons.person_outline),
+                  title: Text('${i['email']}'),
+                  trailing: i['es_dueno'] == true
+                      ? const Text('Dueño')
+                      : IconButton(
+                          tooltip: 'Quitar invitación',
+                          icon: const Icon(Icons.close),
+                          onPressed: () async {
+                            await Repositorio.instancia.quitarInvitado('${i['email']}');
+                            setState(() => _lista = Repositorio.instancia.invitados());
+                          },
+                        ),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}

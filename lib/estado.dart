@@ -1,0 +1,66 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+import 'modelos.dart';
+import 'servicios/repositorio.dart';
+
+/// Estado en vivo del armario: escucha los cambios de Supabase (también los hechos desde otro dispositivo).
+class DatosArmario extends ChangeNotifier {
+  DatosArmario() {
+    final r = Repositorio.instancia;
+    _subs = [
+      r.prendas().listen((v) => _cambiar(() => prendas = v), onError: _error),
+      r.conjuntos().listen((v) => _cambiar(() => conjuntos = v), onError: _error),
+      r.perfil().listen((v) => _cambiar(() => perfil = v), onError: _error),
+    ];
+  }
+
+  List<Prenda> prendas = [];
+  List<Conjunto> conjuntos = [];
+  Perfil? perfil;
+  bool cargado = false;
+  String? error;
+  late final List<StreamSubscription<dynamic>> _subs;
+
+  Prenda? prendaPorId(String id) {
+    for (final p in prendas) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  /// Prendas de un conjunto, ordenadas de arriba abajo (abrigo, superior… calzado, accesorios).
+  List<Prenda> prendasDe(Conjunto c) {
+    final lista = c.prendas.map(prendaPorId).whereType<Prenda>().toList();
+    lista.sort((a, b) => a.categoria.index.compareTo(b.categoria.index));
+    return lista;
+  }
+
+  void _cambiar(VoidCallback f) {
+    f();
+    cargado = true;
+    error = null;
+    notifyListeners();
+  }
+
+  void _error(Object e) {
+    error = 'Sin conexión con el armario. Revisa tu internet.';
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+}
+
+/// Da acceso a [DatosArmario] desde cualquier pantalla: `Armario.de(context)`.
+class Armario extends InheritedNotifier<DatosArmario> {
+  const Armario({super.key, required DatosArmario datos, required super.child}) : super(notifier: datos);
+
+  static DatosArmario de(BuildContext context) => context.dependOnInheritedWidgetOfExactType<Armario>()!.notifier!;
+}
