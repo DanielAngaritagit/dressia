@@ -344,7 +344,7 @@ class _SelectorPrenda extends StatelessWidget {
                   padding: const EdgeInsets.all(12),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 160, childAspectRatio: .78, mainAxisSpacing: 8, crossAxisSpacing: 8),
                   itemCount: prendas.length,
-                  itemBuilder: (_, i) => TarjetaPrenda(prenda: prendas[i], alTocar: () => Navigator.pop(context, prendas[i].id)),
+                  itemBuilder: (_, i) => TarjetaPrenda(key: ValueKey(prendas[i].id), prenda: prendas[i], alTocar: () => Navigator.pop(context, prendas[i].id)),
                 ),
         ),
       ]),
@@ -415,7 +415,7 @@ class _ArmadoManualState extends State<_ArmadoManual> {
                     for (final p in todas.where((p) => p.categoria == c))
                       SizedBox(
                         width: 118,
-                        child: TarjetaPrenda(prenda: p, seleccionada: _sel.contains(p.id), alTocar: () => _alternar(p, todas)),
+                        child: TarjetaPrenda(key: ValueKey(p.id), prenda: p, seleccionada: _sel.contains(p.id), alTocar: () => _alternar(p, todas)),
                       ),
                   ],
                 ),

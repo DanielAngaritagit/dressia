@@ -104,6 +104,7 @@ class _PantallaArmarioState extends State<PantallaArmario> {
                       ),
                       itemCount: lista.length,
                       itemBuilder: (context, i) => TarjetaPrenda(
+                        key: ValueKey(lista[i].id),
                         prenda: lista[i],
                         alTocar: () => Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) => Armario(

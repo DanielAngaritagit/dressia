@@ -6,24 +6,40 @@ import '../modelos.dart';
 import '../servicios/repositorio.dart';
 
 /// Foto guardada en el bucket privado (URL firmada + caché local por ruta).
-class FotoPrivada extends StatelessWidget {
-  const FotoPrivada(this.ruta, {super.key, this.ajuste = BoxFit.contain});
+/// Siempre lleva una llave con su ruta: si la lista cambia de orden (p. ej. al agregar una prenda),
+/// Flutter no reutiliza la foto de otra prenda.
+class FotoPrivada extends StatefulWidget {
+  FotoPrivada(this.ruta, {Key? key, this.ajuste = BoxFit.contain}) : super(key: key ?? ValueKey('foto:$ruta'));
   final String ruta;
   final BoxFit ajuste;
+
+  @override
+  State<FotoPrivada> createState() => _FotoPrivadaState();
+}
+
+class _FotoPrivadaState extends State<FotoPrivada> {
+  late Future<String> _url = Repositorio.instancia.urlFoto(widget.ruta);
+
+  @override
+  void didUpdateWidget(covariant FotoPrivada anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.ruta != widget.ruta) _url = Repositorio.instancia.urlFoto(widget.ruta);
+  }
 
   @override
   Widget build(BuildContext context) {
     final esquema = Theme.of(context).colorScheme;
     return FutureBuilder<String>(
-      future: Repositorio.instancia.urlFoto(ruta),
+      future: _url,
       builder: (context, s) {
-        if (!s.hasData) {
+        if (s.connectionState != ConnectionState.done || !s.hasData) {
           return ColoredBox(color: esquema.surfaceContainerHighest.withValues(alpha: .4));
         }
         return CachedNetworkImage(
+          key: ValueKey(widget.ruta),
           imageUrl: s.data!,
-          cacheKey: ruta, // la URL firmada cambia; la ruta no
-          fit: ajuste,
+          cacheKey: widget.ruta, // la URL firmada cambia; la ruta no
+          fit: widget.ajuste,
           fadeInDuration: const Duration(milliseconds: 150),
           errorWidget: (_, _, _) => Icon(Icons.broken_image_outlined, color: esquema.outline),
         );
