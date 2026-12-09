@@ -93,7 +93,7 @@ class _PantallaSesionState extends State<PantallaSesion> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Icon(Icons.checkroom_rounded, size: 64, color: t.colorScheme.primary),
                   const SizedBox(height: 12),
-                  Text('Mi Armario', textAlign: TextAlign.center, style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  Text('DRESS3D', textAlign: TextAlign.center, style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
                   Text('Tu ropa, tu estilo y un asesor de moda en el bolsillo.',
                       textAlign: TextAlign.center, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),

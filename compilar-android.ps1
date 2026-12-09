@@ -1,5 +1,5 @@
 # Compila el APK de Android (release) y lo publica para el celular. Requiere config.json.
-# Resultado: build\app\outputs\flutter-apk\app-release.apk, copiado como MiArmario.apk a OneDrive.
+# Resultado: build\app\outputs\flutter-apk\app-release.apk, copiado como DRESS3D.apk a OneDrive.
 # Además lo sube a Firebase App Distribution (proyecto propio mi-armario-54770, grupo «yo»): la app App Tester
 # del celular avisa la actualización. Con -SinFirebase no se sube.
 $ErrorActionPreference = 'Stop'
@@ -12,11 +12,11 @@ $build = [int](git -C $PSScriptRoot rev-list --count HEAD 2>$null) + 1
 flutter build apk --release --build-number=$build --dart-define-from-file=config.json
 $apk = "$PSScriptRoot\build\app\outputs\flutter-apk\app-release.apk"
 if ($env:OneDrive -and (Test-Path $env:OneDrive)) {
-  Copy-Item $apk "$env:OneDrive\MiArmario.apk" -Force
-  Write-Host "Listo: $apk (copiado a $env:OneDrive\MiArmario.apk)"
+  Copy-Item $apk "$env:OneDrive\DRESS3D.apk" -Force
+  Write-Host "Listo: $apk (copiado a $env:OneDrive\DRESS3D.apk)"
 } else { Write-Host "Listo: $apk" }
 
-# Firebase App Distribution (proyecto mi-armario-54770, app «Mi Armario»)
+# Firebase App Distribution (proyecto mi-armario-54770, app «DRESS3D»)
 $proyecto = 'mi-armario-54770'
 $appId = '1:1000849311414:android:b33a22f6e5d74462264817'
 if ($args -notcontains '-SinFirebase' -and (Get-Command firebase -ErrorAction SilentlyContinue)) {

@@ -2,7 +2,7 @@
 # New → Blueprint → este repositorio. Sólo entra el correo CORREO_DUENO (lo valida la app).
 services:
   - type: web
-    name: mi-armario
+    name: dress3d
     runtime: static
     buildCommand: bash scripts/render-build.sh
     staticPublishPath: build/web
