@@ -39,6 +39,7 @@ class Prenda {
     this.fotoRecorte,
     this.favorita = false,
     this.vecesUsada = 0,
+    this.modelo3d,
     this.creado,
   });
 
@@ -56,6 +57,7 @@ class Prenda {
   String? fotoRecorte;
   bool favorita;
   int vecesUsada;
+  String? modelo3d; // GLB en el bucket (lo genera el servidor; no se envía al guardar la ficha)
   final DateTime? creado;
 
   /// Foto que se muestra: la recortada (sin fondo) si existe.
@@ -77,6 +79,7 @@ class Prenda {
         fotoRecorte: m['foto_recorte'] as String?,
         favorita: m['favorita'] as bool? ?? false,
         vecesUsada: (m['veces_usada'] as num?)?.toInt() ?? 0,
+        modelo3d: m['modelo_3d'] as String?,
         creado: DateTime.tryParse(m['creado']?.toString() ?? ''),
       );
 
@@ -110,7 +113,7 @@ class Prenda {
 }
 
 class Conjunto {
-  Conjunto({this.id, required this.nombre, this.ocasion, required this.prendas, this.explicacion, this.origen = 'manual', this.puntuacion});
+  Conjunto({this.id, required this.nombre, this.ocasion, required this.prendas, this.explicacion, this.origen = 'manual', this.puntuacion, this.pruebaFoto, this.modelo3d});
 
   final String? id;
   String nombre;
@@ -119,6 +122,8 @@ class Conjunto {
   String? explicacion;
   String origen;
   int? puntuacion; // sólo en propuestas de la IA, no se guarda
+  String? pruebaFoto; // foto realista con el conjunto puesto (la genera el servidor)
+  String? modelo3d; // figura 3D a partir de esa foto
 
   factory Conjunto.desdeMapa(Map<String, dynamic> m) => Conjunto(
         id: m['id'] as String?,
@@ -128,6 +133,8 @@ class Conjunto {
         explicacion: m['explicacion'] as String?,
         origen: m['origen'] as String? ?? 'manual',
         puntuacion: (m['puntuacion'] as num?)?.toInt(),
+        pruebaFoto: m['prueba_foto'] as String?,
+        modelo3d: m['modelo_3d'] as String?,
       );
 
   Map<String, dynamic> aMapa() =>
@@ -135,7 +142,7 @@ class Conjunto {
 }
 
 class Perfil {
-  Perfil({required this.id, this.nombre, this.alturaCm, this.pesoKg, this.edad, this.genero, this.estilos = const [], this.fotoCuerpo, this.analisis});
+  Perfil({required this.id, this.nombre, this.alturaCm, this.pesoKg, this.edad, this.genero, this.estilos = const [], this.fotoCuerpo, this.analisis, this.acepta3d});
 
   final String id;
   String? nombre;
@@ -146,6 +153,7 @@ class Perfil {
   List<String> estilos;
   String? fotoCuerpo;
   Map<String, dynamic>? analisis;
+  DateTime? acepta3d; // aceptó enviar su foto a Hugging Face para «Pruébamelo»
 
   bool get completo => alturaCm != null && pesoKg != null;
 
@@ -159,6 +167,7 @@ class Perfil {
         estilos: _lista(m['estilos']),
         fotoCuerpo: m['foto_cuerpo'] as String?,
         analisis: m['analisis'] as Map<String, dynamic>?,
+        acepta3d: DateTime.tryParse(m['acepta_3d']?.toString() ?? ''),
       );
 
   Map<String, dynamic> aMapa() => {

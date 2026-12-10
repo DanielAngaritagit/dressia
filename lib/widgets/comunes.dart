@@ -75,6 +75,8 @@ class TarjetaPrenda extends StatelessWidget {
                 ),
                 if (prenda.favorita)
                   Positioned(top: 6, right: 6, child: Icon(Icons.favorite, size: 18, color: esquema.tertiary, semanticLabel: 'Favorita')),
+                if (prenda.modelo3d != null && !seleccionada)
+                  Positioned(top: 6, left: 6, child: Icon(Icons.view_in_ar, size: 18, color: esquema.primary, semanticLabel: 'Tiene modelo 3D')),
                 if (seleccionada)
                   Positioned(top: 6, left: 6, child: Icon(Icons.check_circle, color: esquema.primary, semanticLabel: 'Seleccionada')),
               ]),

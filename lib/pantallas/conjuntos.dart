@@ -4,6 +4,7 @@ import '../estado.dart';
 import '../modelos.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
+import 'prueba.dart';
 
 /// Conjuntos guardados (de la IA o armados a mano).
 class PantallaConjuntos extends StatelessWidget {
@@ -15,6 +16,12 @@ class PantallaConjuntos extends StatelessWidget {
       context: context,
       showDragHandle: true,
       builder: (_) => Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+          leading: const Icon(Icons.auto_awesome),
+          title: const Text('Pruébamelo · Verme en 3D'),
+          subtitle: const Text('Foto realista y figura 3D tuya con este conjunto'),
+          onTap: () => Navigator.pop(context, 'probar'),
+        ),
         ListTile(leading: const Icon(Icons.today_outlined), title: const Text('Lo usé hoy'), onTap: () => Navigator.pop(context, 'usar')),
         ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Cambiar nombre'), onTap: () => Navigator.pop(context, 'nombre')),
         ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Eliminar'), onTap: () => Navigator.pop(context, 'eliminar')),
@@ -25,6 +32,8 @@ class PantallaConjuntos extends StatelessWidget {
     final repo = Repositorio.instancia;
     try {
       switch (accion) {
+        case 'probar':
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PantallaPrueba(conjuntoId: c.id!)));
         case 'usar':
           await repo.marcarUsado(c, datos.prendas);
           if (context.mounted) avisar(context, '¡Anotado! Así el asesor sabe qué usas más.');
@@ -43,7 +52,7 @@ class PantallaConjuntos extends StatelessWidget {
           );
           if (nuevo != null && nuevo.isNotEmpty) await repo.guardarConjunto(c..nombre = nuevo);
         case 'eliminar':
-          await repo.eliminarConjunto(c.id!);
+          await repo.eliminarConjunto(c);
       }
     } catch (_) {
       if (context.mounted) avisar(context, 'No se pudo completar la acción.', error: true);
@@ -72,7 +81,24 @@ class PantallaConjuntos extends StatelessWidget {
                   child: InkWell(
                     onTap: () => _acciones(context, c),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Expanded(child: CollageConjunto(conjunto: c)),
+                      Expanded(
+                        child: Stack(children: [
+                          Positioned.fill(child: CollageConjunto(conjunto: c)),
+                          if (c.pruebaFoto != null || c.modelo3d != null)
+                            Positioned(
+                              top: 8,
+                              right: 8,
+                              child: Tooltip(
+                                message: c.modelo3d != null ? 'Tiene figura 3D' : 'Tiene foto de prueba',
+                                child: CircleAvatar(
+                                  radius: 14,
+                                  backgroundColor: t.colorScheme.primaryContainer,
+                                  child: Icon(c.modelo3d != null ? Icons.view_in_ar : Icons.person_outline, size: 16, color: t.colorScheme.onPrimaryContainer),
+                                ),
+                              ),
+                            ),
+                        ]),
+                      ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

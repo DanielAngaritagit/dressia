@@ -40,6 +40,10 @@ class ServicioIA {
         if (jpegCuerpo != null) 'imagen': 'data:image/jpeg;base64,${base64Encode(jpegCuerpo)}',
       });
 
+  /// Generaciones en Hugging Face (tardan de 15 s a 1 min):
+  /// `prenda` → modelo 3D de la prenda · `prueba` → foto realista con el conjunto · `figura` → figura 3D.
+  Future<Map<String, dynamic>> generar3d(String tipo, String id) => _llamar('generar-3d', {'tipo': tipo, 'id': id});
+
   /// Propuestas de conjuntos armadas sólo con las prendas del armario.
   Future<List<Conjunto>> sugerirConjuntos({String? ancla, required String ocasion, required String clima, int cantidad = 6}) async {
     final r = await _llamar('sugerir-conjuntos', {'ancla': ancla, 'ocasion': ocasion, 'clima': clima, 'cantidad': cantidad});

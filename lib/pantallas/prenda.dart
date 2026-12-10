@@ -3,12 +3,14 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../estado.dart';
 import '../modelos.dart';
 import '../servicios/ia.dart';
 import '../servicios/imagenes.dart';
 import '../servicios/recorte.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
+import '../widgets/tres_d.dart';
 
 /// Agregar prenda: foto → fondo eliminado en el dispositivo → ficha automática con IA → revisar y guardar.
 class PantallaNuevaPrenda extends StatefulWidget {
@@ -231,6 +233,27 @@ class PantallaDetallePrenda extends StatefulWidget {
 
 class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
   bool _guardando = false;
+  bool _generando3d = false;
+  bool _ver3d = false;
+
+  /// Genera (o regenera) el modelo 3D de la prenda en Hugging Face.
+  Future<void> _generar3d() async {
+    final p = widget.prenda;
+    setState(() => _generando3d = true);
+    try {
+      final r = await ServicioIA.instancia.generar3d('prenda', p.id!);
+      p.modelo3d = r['modelo_3d'] as String?;
+      if (mounted) {
+        setState(() => _ver3d = true);
+        avisar(context, 'Modelo 3D listo en ${r['segundos']} s. Gíralo con el dedo.');
+      }
+    } on ErrorIA catch (e) {
+      if (mounted) avisar(context, e.mensaje, error: true);
+    } finally {
+      cambiosGpu.value++;
+      if (mounted) setState(() => _generando3d = false);
+    }
+  }
 
   Future<void> _guardar() async {
     setState(() => _guardando = true);
@@ -271,6 +294,8 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
   @override
   Widget build(BuildContext context) {
     final p = widget.prenda;
+    // El modelo puede llegar por la sincronización en vivo (p. ej. generado desde otro dispositivo).
+    final modelo3d = Armario.de(context).prendaPorId(p.id!)?.modelo3d ?? p.modelo3d;
     return Scaffold(
       appBar: AppBar(
         title: Text(p.titulo),
@@ -291,8 +316,47 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               AspectRatio(
                 aspectRatio: 1.2,
-                child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Hero(tag: 'prenda-${p.id}', child: FotoPrivada(p.fotoVisible)))),
+                child: Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: _generando3d
+                      ? const Generando(texto: 'Creando el modelo 3D…')
+                      : (_ver3d && modelo3d != null)
+                          ? Padding(padding: const EdgeInsets.all(8), child: Visor3D(modelo3d, descripcion: 'Modelo 3D de ${p.titulo}'))
+                          : Padding(padding: const EdgeInsets.all(16), child: Hero(tag: 'prenda-${p.id}', child: FotoPrivada(p.fotoVisible))),
+                ),
               ),
+              const SizedBox(height: 8),
+              if (modelo3d == null)
+                OutlinedButton.icon(
+                  onPressed: _generando3d ? null : _generar3d,
+                  icon: const Icon(Icons.view_in_ar),
+                  label: const Text('Ver en 3D'),
+                )
+              else
+                Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 8, children: [
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, icon: Icon(Icons.photo_outlined), label: Text('Foto')),
+                      ButtonSegment(value: true, icon: Icon(Icons.view_in_ar), label: Text('3D')),
+                    ],
+                    selected: {_ver3d},
+                    onSelectionChanged: _generando3d ? null : (v) => setState(() => _ver3d = v.first),
+                  ),
+                  TextButton.icon(
+                    onPressed: _generando3d ? null : _generar3d,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Generar de nuevo'),
+                  ),
+                ]),
+              if (modelo3d == null && !_generando3d)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Tarda unos 20 s. Queda mejor en zapatos, bolsos, gorras y joyas; la ropa blanda sale más rígida.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ),
               const SizedBox(height: 8),
               Text('Usada ${p.vecesUsada} ${p.vecesUsada == 1 ? 'vez' : 'veces'}', textAlign: TextAlign.center),
               const SizedBox(height: 12),
