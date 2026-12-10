@@ -6,6 +6,7 @@ import { ErrorVisible } from "./ia.ts";
 
 const ESPACIO_3D = () => Deno.env.get("HF_ESPACIO_3D") ?? "trellis-community/TRELLIS";
 const ESPACIO_PRUEBA = () => Deno.env.get("HF_ESPACIO_PRUEBA") ?? "yisol/IDM-VTON";
+const ESPACIO_LEFFA = () => Deno.env.get("HF_ESPACIO_LEFFA") ?? "franciszzj/Leffa";
 
 function token(): `hf_${string}` {
   const t = Deno.env.get("HF_TOKEN")?.trim();
@@ -108,6 +109,44 @@ export async function probarPrenda(persona: Uint8Array, prenda: Uint8Array, desc
   return await descargar(r[0]);
 }
 
+export type Zona = "upper_body" | "lower_body" | "dresses";
+
+/**
+ * Viste a la persona con una prenda usando Leffa, que admite parte de arriba, de abajo y vestidos.
+ * Si falla con la parte de arriba, se usa IDM-VTON como respaldo.
+ */
+export async function vestir(persona: Uint8Array, tipoPersona: string, prenda: Uint8Array, zona: Zona, descripcion: string): Promise<Uint8Array> {
+  try {
+    const c = await conectar(ESPACIO_LEFFA());
+    const r = await predecir(c, "/leffa_predict_vt", {
+      src_image_path: blob(persona, tipoPersona),
+      ref_image_path: blob(prenda, "image/jpeg"),
+      ref_acceleration: "False",
+      step: 30,
+      scale: 2.5,
+      seed: 42,
+      // viton_hd es más fiel para la parte de arriba; dress_code es el único que viste pantalones y vestidos.
+      vt_model_type: zona === "upper_body" ? "viton_hd" : "dress_code",
+      vt_garment_type: zona,
+      vt_repaint: "False",
+    });
+    return await descargar(r[0]);
+  } catch (e) {
+    const error = traducirError(e);
+    if (zona !== "upper_body" || error.estado === 429) throw error;
+    console.warn("Leffa falló; se usa IDM-VTON:", error.message);
+    return await probarPrenda(persona, prenda, descripcion);
+  }
+}
+
+/** Tipo MIME según los primeros bytes (los Spaces devuelven PNG, JPEG o WebP). */
+export function tipoDe(bytes: Uint8Array): string {
+  if (bytes[0] === 0x89 && bytes[1] === 0x50) return "image/png";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
+  if (bytes[8] === 0x57 && bytes[9] === 0x45) return "image/webp";
+  return "image/png";
+}
+
 /** Imagen → modelo 3D (GLB). Primero se quita el fondo en el propio Space (si no, sale un "cilindro" blanco). */
 export async function modelo3D(imagen: Uint8Array, tipo: string): Promise<Uint8Array> {
   const c = await conectar(ESPACIO_3D());
@@ -123,8 +162,8 @@ export async function modelo3D(imagen: Uint8Array, tipo: string): Promise<Uint8A
     slat_guidance_strength: 3,
     slat_sampling_steps: 12,
     multiimage_algo: "stochastic",
-    mesh_simplify: 0.95,
-    texture_size: 1024,
+    mesh_simplify: 0.9,   // menos simplificación: más detalle en cara y manos
+    texture_size: 2048,   // textura al doble de resolución (tela y rostro más nítidos)
   });
   const glb = await descargar(r[2] ?? r[1]);
   if (new TextDecoder().decode(glb.subarray(0, 4)) !== "glTF") {

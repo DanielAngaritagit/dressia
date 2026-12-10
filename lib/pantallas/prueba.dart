@@ -21,15 +21,22 @@ class _PantallaPruebaState extends State<PantallaPrueba> {
   String? _tarea; // 'prueba' | 'figura' mientras se genera
   bool _aceptando = false;
 
-  /// La misma regla que el servidor: se viste la prenda superior; si no hay, vestido o abrigo.
-  Prenda? _prendaAProbar(List<Prenda> prendas) {
-    for (final cat in [Categoria.superior, Categoria.vestido, Categoria.abrigo]) {
+  /// La misma regla que el servidor: vestido, o parte de arriba (superior; si no, abrigo) + parte de abajo.
+  List<Prenda> _capas(List<Prenda> prendas) {
+    Prenda? de(Categoria c) {
       for (final p in prendas) {
-        if (p.categoria == cat) return p;
+        if (p.categoria == c) return p;
       }
+      return null;
     }
-    return null;
+
+    final vestido = de(Categoria.vestido);
+    if (vestido != null) return [vestido];
+    return [?(de(Categoria.superior) ?? de(Categoria.abrigo)), ?de(Categoria.inferior)];
   }
+
+  static String _lista(List<String> nombres) =>
+      nombres.length <= 1 ? nombres.join() : '${nombres.sublist(0, nombres.length - 1).join(', ')} y ${nombres.last}';
 
   Future<void> _generar(String tipo) async {
     setState(() => _tarea = tipo);
@@ -73,7 +80,10 @@ class _PantallaPruebaState extends State<PantallaPrueba> {
     }
     final conjunto = c;
     final perfil = datos.perfil;
-    final elegida = _prendaAProbar(datos.prendasDe(conjunto));
+    final todas = datos.prendasDe(conjunto);
+    final capas = _capas(todas);
+    final vestibles = _lista([for (final p in capas) '«${p.titulo}»']);
+    final sinVestir = [for (final p in todas) if (!capas.contains(p)) '«${p.titulo}»'];
     final ocupado = _tarea != null;
 
     Widget contenido;
@@ -87,25 +97,25 @@ class _PantallaPruebaState extends State<PantallaPrueba> {
         titulo: 'Falta tu foto de cuerpo completo',
         texto: 'Súbela en la pestaña Perfil: de frente, con ropa ajustada, buena luz y fondo liso. Con ella la IA te viste.',
       );
-    } else if (elegida == null) {
+    } else if (capas.isEmpty) {
       contenido = const Vacio(
         icono: Icons.checkroom,
-        titulo: 'Este conjunto no tiene prenda de arriba',
-        texto: '«Pruébamelo» viste camisas, blusas, camisetas, vestidos o abrigos. Agrega una al conjunto o elige otro.',
+        titulo: 'Este conjunto no tiene ropa para vestir',
+        texto: '«Pruébamelo» viste camisas, blusas, pantalones, faldas, vestidos y abrigos. Agrega alguna al conjunto o elige otro.',
       );
     } else {
       final paso1 = _Panel(
         numero: 1,
         titulo: 'Pruébamelo',
         vista: _tarea == 'prueba'
-            ? Generando(texto: 'Vistiéndote con «${elegida.titulo}»…')
+            ? Generando(texto: 'Vistiéndote con $vestibles…')
             : conjunto.pruebaFoto != null
                 ? FotoPrivada(conjunto.pruebaFoto!, ajuste: BoxFit.contain)
                 : Column(children: [
                     Expanded(child: CollageConjunto(conjunto: conjunto)),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      child: Text('Una foto realista tuya con «${elegida.titulo}» puesta.', textAlign: TextAlign.center),
+                      child: Text('Una foto realista tuya con $vestibles.', textAlign: TextAlign.center),
                     ),
                   ]),
         boton: FilledButton.icon(
@@ -155,10 +165,12 @@ class _PantallaPruebaState extends State<PantallaPrueba> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Se viste «${elegida.titulo}». Pantalones, zapatos y accesorios aún no se pueden vestir: se ven como en tu foto.',
+          'Se viste $vestibles.${sinVestir.isEmpty ? '' : ' ${_lista(sinVestir)} aún no se pueden vestir con IA gratuita: se ven como en tu foto.'}',
           textAlign: TextAlign.center,
           style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
+        const SizedBox(height: 16),
+        const _ConsejosFoto(),
       ]);
     }
 
@@ -247,6 +259,41 @@ class _AvisoPrivacidad extends StatelessWidget {
             icon: aceptando ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
             label: const Text('Acepto, continuar'),
           ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Lo que más influye en la calidad: la foto de cuerpo.
+class _ConsejosFoto extends StatelessWidget {
+  const _ConsejosFoto();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    Widget consejo(IconData i, String texto) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(i, size: 18, color: t.colorScheme.primary),
+          const SizedBox(width: 6),
+          Flexible(child: Text(texto, style: t.textTheme.bodySmall)),
+        ]);
+    return Card(
+      margin: EdgeInsets.zero,
+      color: t.colorScheme.secondaryContainer.withValues(alpha: .5),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Para un mejor resultado (sobre todo en 3D)', style: t.textTheme.titleSmall),
+          const SizedBox(height: 4),
+          Text('Cambia tu foto de cuerpo en Perfil siguiendo esto:', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 18, runSpacing: 8, children: [
+            consejo(Icons.accessibility_new, 'De la cabeza a los pies'),
+            consejo(Icons.wallpaper, 'Fondo liso (una pared)'),
+            consejo(Icons.wb_sunny_outlined, 'Buena luz, de día'),
+            consejo(Icons.straighten, 'Cámara a la altura del pecho'),
+            consejo(Icons.back_hand_outlined, 'Brazos un poco separados'),
+          ]),
         ]),
       ),
     );
