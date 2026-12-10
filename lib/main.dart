@@ -7,6 +7,9 @@ import 'tema.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Si algo falla al dibujarse, mostrar un aviso legible (con el detalle para reportarlo)
+  // en vez del recuadro gris que Flutter pone en modo publicado.
+  ErrorWidget.builder = (detalles) => _Fallo(detalles.exceptionAsString());
   if (Config.completa) {
     await Supabase.initialize(url: Config.supabaseUrl, publishableKey: Config.supabasePublishableKey);
   }
@@ -33,6 +36,30 @@ class AppArmario extends StatelessWidget {
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _Fallo extends StatelessWidget {
+  const _Fallo(this.detalle);
+  final String detalle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFFFF4F4),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          const Row(children: [
+            Icon(Icons.error_outline, color: Color(0xFFB3261E)),
+            SizedBox(width: 8),
+            Flexible(child: Text('Algo falló al mostrar esta parte.', style: TextStyle(color: Color(0xFF410E0B), fontWeight: FontWeight.w600))),
+          ]),
+          const SizedBox(height: 8),
+          SelectableText(detalle, style: const TextStyle(color: Color(0xFF410E0B), fontSize: 12)),
+        ]),
+      ),
     );
   }
 }
