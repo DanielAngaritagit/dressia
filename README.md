@@ -4,17 +4,21 @@ Armario digital con asesor de moda. App de **Android** y versión **web para el 
 sincronizadas en vivo con Supabase. Uso privado: el dueño y los amigos que él invite.
 En **iPhone** se usa la versión web: Safari → *Compartir* → *Añadir a pantalla de inicio* (no hay app nativa: exigiría Mac y cuenta de Apple Developer de pago).
 
-**Fase 1 (esta versión)**
+**Funciones**
 - Subir prendas y accesorios: el fondo se quita **en el dispositivo** (Android: ML Kit; web: modelo en el navegador)
-  y la IA llena la ficha (categoría, colores, patrón, estilo, formalidad, clima). Todo editable.
-- Perfil: altura, peso, edad, estilos y foto de cuerpo completo opcional → **análisis de estilo** con IA
-  (tipo de cuerpo, subtono, paleta de colores, cortes que favorecen, consejos).
-- **Asesor**: eliges ocasión, clima y, si quieres, una prenda "ancla"; la IA arma conjuntos **sólo con tu ropa**
-  y los recorres en un carrusel (derecha = guardar, izquierda = descartar), con "cambiar una pieza".
-  También se puede armar a mano.
-- Conjuntos guardados, "lo usé hoy" (el asesor aprende qué usas), favoritas, búsqueda y filtros.
+  y la IA llena la ficha (categoría, colores, patrón, tela, corte, estilo, formalidad, clima). Los colores se
+  **miden en la foto** recortada para que coincidan con la prenda real. Todo editable.
+- Perfil: altura, peso, edad, ciudad, estilos y foto de cuerpo completo opcional → **análisis de estilo** con IA
+  (tipo de cuerpo, subtono, **estación de colorimetría**, paleta, metales, cortes que favorecen, consejos).
+- **Asesor**: eliges ocasión, clima (o el **clima real de hoy** en tu ciudad, vía Open-Meteo) y, si quieres, una
+  prenda "ancla"; la IA arma conjuntos **sólo con tu ropa** y los recorres en un carrusel (derecha = guardar,
+  izquierda = descartar). **Aprende**: no repite lo que guardaste ni lo que descartaste y rota las prendas poco usadas.
+  Cada propuesta indica su armonía de color. También se puede armar a mano.
+- **Estilista (chat)**: preguntas libres respondidas con tus prendas; si arma un conjunto completo, se guarda con un toque.
+- Conjuntos guardados, "lo usé hoy", favoritas, búsqueda y filtros.
 
-**Siguientes fases:** probador virtual (foto realista tuya con el conjunto) y vista 3D de calzado y accesorios.
+Se probó un probador virtual y vista 3D con modelos gratuitos de Hugging Face (2026-12); se retiró por calidad
+insuficiente en el plan gratuito.
 
 ## Arquitectura
 

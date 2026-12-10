@@ -28,7 +28,7 @@ class Repositorio {
 
   Future<void> eliminarPrenda(Prenda p) async {
     await _db.from('prendas').delete().eq('id', p.id!);
-    final rutas = [p.foto, if (p.fotoRecorte != null) p.fotoRecorte!, if (p.modelo3d != null) p.modelo3d!];
+    final rutas = [p.foto, if (p.fotoRecorte != null) p.fotoRecorte!];
     await _db.storage.from(_bucket).remove(rutas);
   }
 
@@ -44,11 +44,11 @@ class Repositorio {
       ? _db.from('conjuntos').insert(c.aMapa())
       : _db.from('conjuntos').update(c.aMapa()).eq('id', c.id!);
 
-  Future<void> eliminarConjunto(Conjunto c) async {
-    await _db.from('conjuntos').delete().eq('id', c.id!);
-    final rutas = [if (c.pruebaFoto != null) c.pruebaFoto!, if (c.modelo3d != null) c.modelo3d!];
-    if (rutas.isNotEmpty) await _db.storage.from(_bucket).remove(rutas);
-  }
+  Future<void> eliminarConjunto(String id) => _db.from('conjuntos').delete().eq('id', id);
+
+  /// Anota si una propuesta del asesor te gustó o no (el asesor evita repetir lo descartado).
+  Future<void> valorar(List<String> prendas, {required bool gusta, String? ocasion}) =>
+      _db.from('valoraciones').insert({'prendas': prendas, 'gusta': gusta, 'ocasion': ocasion});
 
   /// Al "usar" un conjunto, cada prenda suma un uso (sirve para sugerir lo que menos usas).
   Future<void> marcarUsado(Conjunto c, List<Prenda> armario) async {
@@ -65,12 +65,6 @@ class Repositorio {
       .map((filas) => filas.isEmpty ? null : Perfil.desdeMapa(filas.first));
 
   Future<void> guardarPerfil(Perfil p) => _db.from('perfiles').update(p.aMapa()).eq('id', uid);
-
-  /// Registra que el usuario aceptó enviar su foto a Hugging Face para «Pruébamelo».
-  Future<void> aceptar3d() => _db.from('perfiles').update({'acepta_3d': DateTime.now().toUtc().toIso8601String()}).eq('id', uid);
-
-  /// Segundos de GPU gratuita usados por toda la app en las últimas 24 h (estimado).
-  Future<double> gpuUsada() async => ((await _db.rpc('gpu_usada')) as num? ?? 0).toDouble();
 
   // ---------------------------------------------------------------- Fotos (bucket privado)
   final _urls = <String, (String, DateTime)>{};

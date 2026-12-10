@@ -45,6 +45,8 @@ export async function gemini<T>(opciones: {
   imagenes?: Imagen[];
   esquema: Record<string, unknown>;
   temperatura?: number;
+  /** Turnos anteriores de una conversación (chat con el estilista). */
+  historial?: { rol: "user" | "model"; texto: string }[];
 }): Promise<T> {
   const clave = Deno.env.get("GEMINI_API_KEY")?.trim();
   if (!clave) throw new ErrorVisible("Falta configurar la clave de la IA (secreto GEMINI_API_KEY en Supabase).", 500);
@@ -59,7 +61,10 @@ export async function gemini<T>(opciones: {
   partes.push({ text: opciones.texto });
   const cuerpo = JSON.stringify({
     system_instruction: { parts: [{ text: opciones.instrucciones }] },
-    contents: [{ role: "user", parts: partes }],
+    contents: [
+      ...(opciones.historial ?? []).map((h) => ({ role: h.rol, parts: [{ text: h.texto }] })),
+      { role: "user", parts: partes },
+    ],
     generationConfig: {
       temperature: opciones.temperatura ?? 0.4,
       responseMimeType: "application/json",

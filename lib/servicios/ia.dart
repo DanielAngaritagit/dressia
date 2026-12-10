@@ -40,15 +40,47 @@ class ServicioIA {
         if (jpegCuerpo != null) 'imagen': 'data:image/jpeg;base64,${base64Encode(jpegCuerpo)}',
       });
 
-  /// Generaciones en Hugging Face (tardan de 15 s a 1 min):
-  /// `prenda` → modelo 3D de la prenda · `prueba` → foto realista con el conjunto · `figura` → figura 3D.
-  Future<Map<String, dynamic>> generar3d(String tipo, String id) => _llamar('generar-3d', {'tipo': tipo, 'id': id});
-
   /// Propuestas de conjuntos armadas sólo con las prendas del armario.
-  Future<List<Conjunto>> sugerirConjuntos({String? ancla, required String ocasion, required String clima, int cantidad = 6}) async {
+  /// `clima` = 'auto' usa el clima real de hoy en la ciudad del perfil; devuelve también ese clima en texto.
+  Future<({List<Conjunto> conjuntos, String? clima})> sugerirConjuntos({
+    String? ancla,
+    required String ocasion,
+    required String clima,
+    int cantidad = 6,
+  }) async {
     final r = await _llamar('sugerir-conjuntos', {'ancla': ancla, 'ocasion': ocasion, 'clima': clima, 'cantidad': cantidad});
-    return (r['conjuntos'] as List)
-        .map((c) => Conjunto.desdeMapa(Map<String, dynamic>.from(c as Map))..origen = 'ia')
-        .toList();
+    return (
+      conjuntos: (r['conjuntos'] as List).map((c) => Conjunto.desdeMapa(Map<String, dynamic>.from(c as Map))..origen = 'ia').toList(),
+      clima: r['clima'] as String?,
+    );
   }
+
+  /// Chat con el estilista: recibe la conversación y devuelve la respuesta, las prendas que menciona
+  /// y, si forman un conjunto completo, ese conjunto listo para guardar.
+  Future<RespuestaEstilista> estilista(List<MensajeChat> conversacion) async {
+    final r = await _llamar('estilista', {
+      'mensajes': [for (final m in conversacion) {'rol': m.deUsuario ? 'user' : 'model', 'texto': m.texto}],
+    });
+    final c = r['conjunto'] as Map?;
+    return RespuestaEstilista(
+      texto: r['respuesta'] as String? ?? '',
+      prendas: [for (final id in (r['prendas'] as List? ?? [])) id.toString()],
+      conjunto: c == null ? null : Conjunto(nombre: c['nombre'] as String? ?? 'Idea del estilista', prendas: [for (final id in c['prendas'] as List) id.toString()], origen: 'ia'),
+    );
+  }
+}
+
+class MensajeChat {
+  MensajeChat({required this.texto, required this.deUsuario, this.prendas = const [], this.conjunto});
+  final String texto;
+  final bool deUsuario;
+  final List<String> prendas;
+  final Conjunto? conjunto;
+}
+
+class RespuestaEstilista {
+  RespuestaEstilista({required this.texto, required this.prendas, this.conjunto});
+  final String texto;
+  final List<String> prendas;
+  final Conjunto? conjunto;
 }

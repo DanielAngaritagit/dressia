@@ -1,4 +1,5 @@
 import 'package:armario/modelos.dart';
+import 'package:armario/servicios/imagenes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,5 +29,21 @@ void main() {
 
   test('Categoría desconocida cae en accesorio', () {
     expect(Categoria.de('sombrero-raro'), Categoria.accesorio);
+  });
+
+  test('Ficha: material y corte válidos se guardan; valores inventados se descartan', () {
+    final p = Prenda(categoria: Categoria.superior, foto: 'f.jpg')..aplicarFicha({'categoria': 'superior', 'material': 'lino', 'ajuste': 'holgado'});
+    expect(p.aMapa()['material'], 'lino');
+    expect(p.aMapa()['ajuste'], 'holgado');
+    p.aplicarFicha({'categoria': 'superior', 'material': 'kevlar', 'ajuste': 'gigante'});
+    expect(p.material, isNull);
+    expect(p.ajuste, isNull);
+  });
+
+  test('Colores: el hex de la IA se cambia por el color medido más cercano', () {
+    final medidos = [('#1F2A44', .7), ('#F2F2F2', .25), ('#B00020', .02)];
+    // Azul marino aproximado → azul medido; blanco → blanco medido; rojo lejano y poco presente → se conserva.
+    expect(Imagenes.ajustarColores(['#000080', '#FFFFFF', '#FF0000'], medidos), ['#1F2A44', '#F2F2F2', '#FF0000']);
+    expect(Imagenes.ajustarColores(['#000080'], []), ['#000080']);
   });
 }

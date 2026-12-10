@@ -9,6 +9,10 @@ const esquema = {
     descripcion: { type: "STRING", description: "1–2 frases positivas sobre las proporciones" },
     subtono: { type: "STRING", enum: ["calido", "frio", "neutro"] },
     contraste: { type: "STRING", enum: ["bajo", "medio", "alto"] },
+    estacion: { type: "STRING", enum: ["primavera", "verano", "otono", "invierno"], description: "estación de colorimetría (sistema de 12 estaciones)" },
+    subestacion: { type: "STRING", description: "p. ej. 'otoño profundo', 'verano suave', 'invierno brillante', 'primavera cálida'" },
+    explicacion_color: { type: "STRING", description: "1–2 frases: por qué esa estación (subtono, valor, intensidad, contraste)" },
+    metales: { type: "STRING", enum: ["dorado", "plateado", "ambos"], description: "metales de joyería que favorecen" },
     paleta: {
       type: "ARRAY",
       items: { type: "OBJECT", properties: { nombre: { type: "STRING" }, hex: { type: "STRING" } }, required: ["nombre", "hex"] },
@@ -18,7 +22,7 @@ const esquema = {
     siluetas: { type: "ARRAY", items: { type: "STRING" }, description: "cortes y prendas que favorecen" },
     consejos: { type: "ARRAY", items: { type: "STRING" }, description: "4–6 consejos prácticos y concretos" },
   },
-  required: ["tipo_cuerpo", "descripcion", "subtono", "contraste", "paleta", "colores_evitar", "siluetas", "consejos"],
+  required: ["tipo_cuerpo", "descripcion", "subtono", "contraste", "estacion", "subestacion", "explicacion_color", "metales", "paleta", "colores_evitar", "siluetas", "consejos"],
 };
 
 servir(async (req) => {
@@ -36,6 +40,11 @@ servir(async (req) => {
     instrucciones: "Eres asesor de imagen y colorimetría. Tu tono es respetuoso, positivo y práctico: " +
       "nunca juzgues el cuerpo ni sugieras cambiarlo, sólo cómo vestirlo para que la persona se sienta bien. " +
       "Si hay foto, úsala para el subtono de piel, el contraste y las proporciones; si no, básate en los datos. " +
+      "Colorimetría: determina subtono (venas, cómo se ve la piel junto a blanco puro vs. hueso), valor (claro/oscuro) " +
+      "e intensidad (brillante/suave) de piel, cabello y ojos, y con eso la estación del sistema de 12 estaciones; " +
+      "la paleta debe ser coherente con esa estación (8 colores variados: neutros base y acentos). " +
+      "Si la luz de la foto altera los colores (luz amarilla, de noche), compénsalo y dilo en explicacion_color. " +
+      "Tipo de cuerpo: usa hombros, cintura y cadera visibles; si no hay foto, estima con altura, peso y género, con prudencia. " +
       "Responde en español neutro.",
     texto: `Datos: altura ${perfil.altura_cm} cm, peso ${perfil.peso_kg} kg, edad ${perfil.edad ?? "sin dato"}, ` +
       `género ${perfil.genero ?? "sin dato"}, estilos que le gustan: ${(perfil.estilos ?? []).join(", ") || "sin dato"}.` +

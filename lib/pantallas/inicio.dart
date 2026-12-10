@@ -4,6 +4,7 @@ import '../estado.dart';
 import 'armario.dart';
 import 'asesor.dart';
 import 'conjuntos.dart';
+import 'estilista.dart';
 import 'perfil.dart';
 
 /// Contenedor principal: barra inferior en el celular y riel lateral en pantallas anchas (tablet/PC).
@@ -22,6 +23,7 @@ class _InicioState extends State<Inicio> {
   static const _destinos = [
     (Icons.checkroom_outlined, Icons.checkroom, 'Armario'),
     (Icons.auto_awesome_outlined, Icons.auto_awesome, 'Asesor'),
+    (Icons.forum_outlined, Icons.forum, 'Estilista'),
     (Icons.style_outlined, Icons.style, 'Conjuntos'),
     (Icons.person_outline, Icons.person, 'Perfil'),
   ];
@@ -42,6 +44,7 @@ class _InicioState extends State<Inicio> {
     final paginas = [
       PantallaArmario(alArmarCon: _irAlAsesor),
       PantallaAsesor(ancla: _ancla, alLimpiarAncla: () => setState(() => _ancla = null)),
+      const PantallaEstilista(),
       const PantallaConjuntos(),
       const PantallaPerfil(),
     ];

@@ -21,7 +21,7 @@ class PantallaPerfil extends StatefulWidget {
 }
 
 class _PantallaPerfilState extends State<PantallaPerfil> {
-  final _altura = TextEditingController(), _peso = TextEditingController(), _edad = TextEditingController();
+  final _altura = TextEditingController(), _peso = TextEditingController(), _edad = TextEditingController(), _ciudad = TextEditingController();
   String? _genero;
   List<String> _estilos = [];
   String? _cargadoDe; // id del perfil ya volcado en el formulario
@@ -33,6 +33,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     _altura.text = p.alturaCm?.toString() ?? '';
     _peso.text = p.pesoKg?.toString() ?? '';
     _edad.text = p.edad?.toString() ?? '';
+    _ciudad.text = p.ciudad ?? '';
     _genero = p.genero;
     _estilos = [...p.estilos];
   }
@@ -43,7 +44,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       ..pesoKg = double.tryParse(_peso.text.replaceAll(',', '.'))
       ..edad = int.tryParse(_edad.text)
       ..genero = _genero
-      ..estilos = _estilos;
+      ..estilos = _estilos
+      ..ciudad = _ciudad.text.trim().isEmpty ? null : _ciudad.text.trim();
     setState(() => _guardando = true);
     try {
       await Repositorio.instancia.guardarPerfil(p);
@@ -124,6 +126,17 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         Expanded(child: TextField(controller: _edad, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Edad'))),
       ]),
       const SizedBox(height: 12),
+      TextField(
+        controller: _ciudad,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(
+          labelText: 'Ciudad',
+          hintText: 'p. ej. Cúcuta',
+          prefixIcon: Icon(Icons.location_city_outlined),
+          helperText: 'El asesor usa el clima real de hoy en tu ciudad.',
+        ),
+      ),
+      const SizedBox(height: 12),
       SegmentedButton<String>(
         emptySelectionAllowed: true,
         segments: const [
@@ -176,6 +189,37 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         Text('${a['tipo_cuerpo']} · subtono ${a['subtono']} · contraste ${a['contraste']}', style: t.textTheme.titleSmall),
         const SizedBox(height: 4),
         Text('${a['descripcion']}'),
+        if (a['estacion'] != null) ...[
+          const SizedBox(height: 12),
+          Card(
+            margin: EdgeInsets.zero,
+            color: t.colorScheme.secondaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(Icons.palette_outlined, color: t.colorScheme.onSecondaryContainer),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Eres ${_capital('${a['subestacion'] ?? a['estacion']}')}',
+                      style: t.textTheme.titleSmall?.copyWith(color: t.colorScheme.onSecondaryContainer),
+                    ),
+                  ),
+                ]),
+                if (a['explicacion_color'] != null) ...[
+                  const SizedBox(height: 4),
+                  Text('${a['explicacion_color']}', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSecondaryContainer)),
+                ],
+                if (a['metales'] != null) ...[
+                  const SizedBox(height: 4),
+                  Text('Metales que te favorecen: ${a['metales'] == 'ambos' ? 'dorado y plateado' : a['metales']}',
+                      style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSecondaryContainer)),
+                ],
+              ]),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         Text('Tu paleta', style: t.textTheme.titleSmall),
         const SizedBox(height: 8),
@@ -190,6 +234,10 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
               ),
             ),
         ]),
+        if ((a['colores_evitar'] as List? ?? []).isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Mejor lejos de la cara: ${(a['colores_evitar'] as List).join(', ')}', style: t.textTheme.bodySmall),
+        ],
         const SizedBox(height: 12),
         Text('Te favorecen', style: t.textTheme.titleSmall),
         for (final s in (a['siluetas'] as List? ?? [])) Text('• $s'),
@@ -234,6 +282,11 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       }),
     );
   }
+}
+
+String _capital(String texto) {
+  final s = texto.replaceAll('otono', 'otoño');
+  return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
 
 /// Invitaciones: sólo el dueño puede agregar los correos que pueden crear cuenta.

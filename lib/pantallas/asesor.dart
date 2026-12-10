@@ -25,7 +25,8 @@ class PantallaAsesor extends StatefulWidget {
 class _PantallaAsesorState extends State<PantallaAsesor> {
   bool _manual = false;
   String _ocasion = _ocasiones.first;
-  String _clima = 'templado';
+  String? _clima; // null = automático: clima real de hoy si hay ciudad en el perfil
+  String? _climaHoy; // texto del clima real que usó la IA
   String? _ancla;
   bool _pensando = false;
   List<Conjunto> _propuestas = [];
@@ -63,14 +64,26 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
       _guardados = 0;
     });
     try {
-      final lista = await ServicioIA.instancia.sugerirConjuntos(ancla: _ancla, ocasion: _ocasion, clima: _clima);
-      setState(() => _propuestas = lista);
+      final r = await ServicioIA.instancia.sugerirConjuntos(ancla: _ancla, ocasion: _ocasion, clima: _climaEfectivo);
+      setState(() {
+        _propuestas = r.conjuntos;
+        _climaHoy = r.clima;
+      });
     } on ErrorIA catch (e) {
       if (mounted) avisar(context, e.mensaje, error: true);
     } finally {
       if (mounted) setState(() => _pensando = false);
     }
   }
+
+  String get _climaEfectivo => _clima ?? ((Armario.de(context).perfil?.ciudad?.isNotEmpty ?? false) ? 'auto' : 'templado');
+
+  String get _climaTitulo =>
+      _climaEfectivo == 'auto' ? (_climaHoy ?? 'Clima de hoy') : (climasDisponibles[_climaEfectivo] ?? _climaEfectivo);
+
+  /// Aprendizaje: lo que guardas y lo que descartas se anota para que el asesor no repita lo que no te gustó.
+  void _valorar(Conjunto c, {required bool gusta}) =>
+      Repositorio.instancia.valorar(c.prendas, gusta: gusta, ocasion: _ocasion).catchError((_) {});
 
   Future<void> _guardar(Conjunto c) async {
     try {
@@ -98,6 +111,8 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
     final datos = Armario.de(context);
     final t = Theme.of(context);
     final ancla = _ancla == null ? null : datos.prendaPorId(_ancla!);
+    final ciudad = datos.perfil?.ciudad;
+    final tieneCiudad = ciudad != null && ciudad.isNotEmpty;
 
     final filtros = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Ocasión', style: t.textTheme.titleSmall),
@@ -109,9 +124,22 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
       Text('Clima', style: t.textTheme.titleSmall),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [
+        if (tieneCiudad)
+          ChoiceChip(
+            avatar: const Icon(Icons.wb_sunny_outlined, size: 18),
+            label: Text('Hoy en $ciudad'),
+            selected: _climaEfectivo == 'auto',
+            onSelected: (_) => setState(() => _clima = 'auto'),
+          ),
         for (final c in climasDisponibles.entries)
-          ChoiceChip(label: Text(c.value), selected: _clima == c.key, onSelected: (_) => setState(() => _clima = c.key)),
+          ChoiceChip(label: Text(c.value), selected: _climaEfectivo == c.key, onSelected: (_) => setState(() => _clima = c.key)),
       ]),
+      if (!tieneCiudad)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text('Agrega tu ciudad en Perfil y usaré el clima real de hoy.',
+              style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        ),
       const SizedBox(height: 16),
       Text('Prenda que quiero usar (opcional)', style: t.textTheme.titleSmall),
       const SizedBox(height: 8),
@@ -152,6 +180,11 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
                 texto: 'Elige la ocasión y el clima. Te propondré conjuntos con tu propia ropa: desliza a la derecha para guardar y a la izquierda para descartar.',
               ))
         : Column(children: [
+            if (_climaHoy != null && _climaEfectivo == 'auto')
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Chip(avatar: const Icon(Icons.wb_sunny_outlined, size: 18), label: Text(_climaHoy!), visualDensity: VisualDensity.compact),
+              ),
             Expanded(
               child: CardSwiper(
                 controller: _swiper,
@@ -160,7 +193,9 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
                 isLoop: false,
                 allowedSwipeDirection: const AllowedSwipeDirection.symmetric(horizontal: true),
                 onSwipe: (anterior, _, direccion) {
-                  if (direccion == CardSwiperDirection.right) _guardar(_propuestas[anterior]);
+                  final c = _propuestas[anterior];
+                  _valorar(c, gusta: direccion == CardSwiperDirection.right);
+                  if (direccion == CardSwiperDirection.right) _guardar(c);
                   return true;
                 },
                 onEnd: () => setState(() => _propuestas = []),
@@ -223,7 +258,7 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
               return _propuestas.isNotEmpty
                   ? Column(children: [
                       ListTile(
-                        title: Text('$_ocasion · ${climasDisponibles[_clima]}'),
+                        title: Text('$_ocasion · $_climaTitulo', maxLines: 1, overflow: TextOverflow.ellipsis),
                         trailing: TextButton(onPressed: () => setState(() => _propuestas = []), child: const Text('Cambiar')),
                       ),
                       Expanded(child: carrusel),
@@ -309,8 +344,17 @@ class _TarjetaPropuesta extends StatelessWidget {
               if (conjunto.puntuacion != null)
                 Chip(avatar: const Icon(Icons.star_rounded, size: 18), label: Text('${conjunto.puntuacion}/10'), visualDensity: VisualDensity.compact),
             ]),
+            if (conjunto.armonia != null && armonias[conjunto.armonia] != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(children: [
+                  Icon(Icons.palette_outlined, size: 16, color: t.colorScheme.primary),
+                  const SizedBox(width: 4),
+                  Text('Armonía ${armonias[conjunto.armonia]!.toLowerCase()}', style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.primary)),
+                ]),
+              ),
             if (conjunto.explicacion != null)
-              Text(conjunto.explicacion!, maxLines: 3, overflow: TextOverflow.ellipsis, style: t.textTheme.bodyMedium),
+              Text(conjunto.explicacion!, maxLines: 4, overflow: TextOverflow.ellipsis, style: t.textTheme.bodyMedium),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(onPressed: alCambiarPieza, icon: const Icon(Icons.swap_horiz), label: const Text('Cambiar una pieza')),

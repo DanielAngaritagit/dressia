@@ -4,6 +4,9 @@ import { consumirCuota, gemini, imagenDe, respuesta, servir, usuarioDe } from ".
 const CATEGORIAS = ["superior", "inferior", "vestido", "abrigo", "calzado", "bolso", "accesorio", "joyeria"];
 const ESTILOS = ["casual", "formal", "deportivo", "elegante", "urbano", "bohemio", "minimalista", "clasico", "playero"];
 const CLIMAS = ["calido", "templado", "frio", "lluvia"];
+const MATERIALES = ["algodon", "denim", "lino", "lana", "punto", "seda", "satin", "cuero", "cuero sintetico", "gamuza",
+  "terciopelo", "pana", "poliester", "nylon", "metal", "plastico", "otro"];
+const AJUSTES = ["ajustado", "regular", "holgado"];
 
 const esquema = {
   type: "OBJECT",
@@ -18,8 +21,10 @@ const esquema = {
     estilos: { type: "ARRAY", items: { type: "STRING", enum: ESTILOS } },
     formalidad: { type: "INTEGER", description: "1 muy informal … 5 muy formal" },
     temporadas: { type: "ARRAY", items: { type: "STRING", enum: CLIMAS }, description: "climas en los que es adecuada" },
+    material: { type: "STRING", enum: MATERIALES, description: "material principal según textura, brillo y caída" },
+    ajuste: { type: "STRING", enum: AJUSTES, description: "corte de la ropa; en calzado, bolsos, accesorios y joyería usa 'regular'" },
   },
-  required: ["es_prenda", "categoria", "subcategoria", "nombre", "colores", "colores_hex", "patron", "estilos", "formalidad", "temporadas"],
+  required: ["es_prenda", "categoria", "subcategoria", "nombre", "colores", "colores_hex", "patron", "estilos", "formalidad", "temporadas", "material", "ajuste"],
 };
 
 servir(async (req) => {
@@ -33,7 +38,11 @@ servir(async (req) => {
       "Responde sólo con datos observables en la foto, en español neutro. " +
       "Categorías: superior (camisetas, camisas, blusas, sacos de lana), inferior (pantalones, faldas, shorts), " +
       "vestido (vestidos y enterizos), abrigo (chaquetas, abrigos, blazers), calzado, bolso, " +
-      "accesorio (gorras, cinturones, gafas, relojes, bufandas) y joyeria (anillos, collares, aretes, pulseras).",
+      "accesorio (gorras, cinturones, gafas, relojes, bufandas) y joyeria (anillos, collares, aretes, pulseras). " +
+      "Colores: sólo los de la prenda (ignora el fondo, sombras y reflejos), con nombres precisos " +
+      "(azul marino, verde oliva, beige, vinotinto…) y su hex aproximado bajo luz neutra. " +
+      "Nombre: tipo + rasgo distintivo + color (p. ej. 'Camisa de lino blanca', 'Jean recto azul claro'). " +
+      "Formalidad: 1 deportivo/playa, 2 casual, 3 smart casual, 4 oficina formal, 5 gala.",
     texto: "Cataloga la prenda o accesorio principal de esta foto.",
     imagenes: [img],
     esquema,

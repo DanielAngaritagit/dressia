@@ -3,14 +3,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../estado.dart';
 import '../modelos.dart';
 import '../servicios/ia.dart';
 import '../servicios/imagenes.dart';
 import '../servicios/recorte.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
-import '../widgets/tres_d.dart';
 
 /// Agregar prenda: foto → fondo eliminado en el dispositivo → ficha automática con IA → revisar y guardar.
 class PantallaNuevaPrenda extends StatefulWidget {
@@ -49,10 +47,10 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
         quitarFondo(jpeg).then((png) async => png == null ? null : await Imagenes.pngRecorte(png)),
         _clasificar(_jpegIA!),
       ]);
-      setState(() {
-        _recorte = resultados[0] as Uint8List?;
-        _aplicarFicha(resultados[1]);
-      });
+      _recorte = resultados[0] as Uint8List?;
+      _aplicarFicha(resultados[1]);
+      await _medirColores();
+      if (mounted) setState(() {});
     } catch (e) {
       if (mounted) avisar(context, 'No se pudo procesar la foto: $e', error: true);
     } finally {
@@ -73,16 +71,27 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
     }
   }
 
+  /// Corrige los hex de la IA con los colores medidos en la prenda recortada (sin fondo).
+  Future<void> _medirColores() async {
+    if (_recorte == null || _avisoIA != null || _prenda.coloresHex.isEmpty) return;
+    try {
+      final medidos = await Imagenes.coloresDominantes(_recorte!);
+      _prenda.coloresHex = Imagenes.ajustarColores(_prenda.coloresHex, medidos);
+    } catch (_) {
+      // Si falla la medición se conservan los colores de la IA.
+    }
+  }
+
   /// Vuelve a pedir la ficha a la IA con la misma foto (útil si Google estaba saturado).
   Future<void> _reintentarIA() async {
     if (_jpegIA == null) return;
     setState(() => _paso = 'Consultando de nuevo a la IA…');
     final ficha = await _clasificar(_jpegIA!);
     if (!mounted) return;
-    setState(() {
-      _aplicarFicha(ficha);
-      _paso = null;
-    });
+    _aplicarFicha(ficha);
+    await _medirColores();
+    if (!mounted) return;
+    setState(() => _paso = null);
     if (_avisoIA == null) avisar(context, 'Ficha completada por la IA.');
   }
 
@@ -233,27 +242,6 @@ class PantallaDetallePrenda extends StatefulWidget {
 
 class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
   bool _guardando = false;
-  bool _generando3d = false;
-  bool _ver3d = false;
-
-  /// Genera (o regenera) el modelo 3D de la prenda en Hugging Face.
-  Future<void> _generar3d() async {
-    final p = widget.prenda;
-    setState(() => _generando3d = true);
-    try {
-      final r = await ServicioIA.instancia.generar3d('prenda', p.id!);
-      p.modelo3d = r['modelo_3d'] as String?;
-      if (mounted) {
-        setState(() => _ver3d = true);
-        avisar(context, 'Modelo 3D listo en ${r['segundos']} s. Gíralo con el dedo.');
-      }
-    } on ErrorIA catch (e) {
-      if (mounted) avisar(context, e.mensaje, error: true);
-    } finally {
-      cambiosGpu.value++;
-      if (mounted) setState(() => _generando3d = false);
-    }
-  }
 
   Future<void> _guardar() async {
     setState(() => _guardando = true);
@@ -294,8 +282,6 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
   @override
   Widget build(BuildContext context) {
     final p = widget.prenda;
-    // El modelo puede llegar por la sincronización en vivo (p. ej. generado desde otro dispositivo).
-    final modelo3d = Armario.de(context).prendaPorId(p.id!)?.modelo3d ?? p.modelo3d;
     return Scaffold(
       appBar: AppBar(
         title: Text(p.titulo),
@@ -316,47 +302,8 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               AspectRatio(
                 aspectRatio: 1.2,
-                child: Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: _generando3d
-                      ? const Generando(texto: 'Creando el modelo 3D…')
-                      : (_ver3d && modelo3d != null)
-                          ? Padding(padding: const EdgeInsets.all(8), child: Visor3D(modelo3d, descripcion: 'Modelo 3D de ${p.titulo}'))
-                          : Padding(padding: const EdgeInsets.all(16), child: Hero(tag: 'prenda-${p.id}', child: FotoPrivada(p.fotoVisible))),
-                ),
+                child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Hero(tag: 'prenda-${p.id}', child: FotoPrivada(p.fotoVisible)))),
               ),
-              const SizedBox(height: 8),
-              if (modelo3d == null)
-                OutlinedButton.icon(
-                  onPressed: _generando3d ? null : _generar3d,
-                  icon: const Icon(Icons.view_in_ar),
-                  label: const Text('Ver en 3D'),
-                )
-              else
-                Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 8, children: [
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, icon: Icon(Icons.photo_outlined), label: Text('Foto')),
-                      ButtonSegment(value: true, icon: Icon(Icons.view_in_ar), label: Text('3D')),
-                    ],
-                    selected: {_ver3d},
-                    onSelectionChanged: _generando3d ? null : (v) => setState(() => _ver3d = v.first),
-                  ),
-                  TextButton.icon(
-                    onPressed: _generando3d ? null : _generar3d,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Generar de nuevo'),
-                  ),
-                ]),
-              if (modelo3d == null && !_generando3d)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    'Tarda unos 20 s. Queda mejor en zapatos, bolsos, gorras y joyas; la ropa blanda sale más rígida.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  ),
-                ),
               const SizedBox(height: 8),
               Text('Usada ${p.vecesUsada} ${p.vecesUsada == 1 ? 'vez' : 'veces'}', textAlign: TextAlign.center),
               const SizedBox(height: 12),
@@ -393,6 +340,9 @@ class FormularioPrenda extends StatefulWidget {
   State<FormularioPrenda> createState() => _FormularioPrendaState();
 }
 
+/// En estas categorías el corte (ajustado/holgado) no aplica.
+const _sinAjuste = {Categoria.calzado, Categoria.bolso, Categoria.accesorio, Categoria.joyeria};
+
 class _FormularioPrendaState extends State<FormularioPrenda> {
   late final _nombre = TextEditingController(text: widget.prenda.nombre);
 
@@ -422,6 +372,28 @@ class _FormularioPrendaState extends State<FormularioPrenda> {
         items: [for (final c in Categoria.values) DropdownMenuItem(value: c, child: Row(children: [Icon(c.icono, size: 20), const SizedBox(width: 8), Text(c.titulo)]))],
         onChanged: (c) => setState(() => p.categoria = c ?? p.categoria),
       ),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(
+          child: DropdownButtonFormField<String>(
+            initialValue: p.material,
+            decoration: const InputDecoration(labelText: 'Tela / material'),
+            items: [for (final m in materialesDisponibles.entries) DropdownMenuItem(value: m.key, child: Text(m.value))],
+            onChanged: (m) => setState(() => p.material = m),
+          ),
+        ),
+        if (!_sinAjuste.contains(p.categoria)) ...[
+          const SizedBox(width: 12),
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              initialValue: p.ajuste,
+              decoration: const InputDecoration(labelText: 'Corte'),
+              items: [for (final a in ajustesDisponibles.entries) DropdownMenuItem(value: a.key, child: Text(a.value))],
+              onChanged: (a) => setState(() => p.ajuste = a),
+            ),
+          ),
+        ],
+      ]),
       if (p.colores.isNotEmpty) ...[
         titulo('Colores'),
         Wrap(spacing: 8, runSpacing: 8, children: [
