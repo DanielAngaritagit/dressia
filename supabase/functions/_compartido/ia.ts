@@ -51,7 +51,7 @@ export async function gemini<T>(opciones: {
 
   // Google retira modelos con el tiempo: se prueba el configurado, luego el alias que siempre apunta al Flash vigente.
   // Si el modelo está saturado (503), se pasa a Flash-Lite, que suele tener capacidad libre.
-  const modelos = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"]
+  const modelos = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
     .filter((m): m is string => !!m))];
   const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 

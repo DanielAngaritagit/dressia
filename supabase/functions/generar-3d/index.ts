@@ -108,7 +108,7 @@ async function prueba(supabase: SupabaseClient, uid: string, id: string) {
   const { error } = await supabase.from("conjuntos").update({ prueba_foto: ruta, modelo_3d: null }).eq("id", id);
   if (error) { await borrar(supabase, ruta); throw new ErrorVisible("No se pudo guardar la foto.", 500); }
   await borrar(supabase, c.prueba_foto, c.modelo_3d);
-  return { prueba_foto: ruta, vestidas };
+  return { prueba_foto: ruta, vestidas, esperadas: capas.length };
 }
 
 // ---------------------------------------------------------------- Foto realista → figura 3D

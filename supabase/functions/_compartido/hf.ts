@@ -121,14 +121,14 @@ export async function vestir(persona: Uint8Array, tipoPersona: string, prenda: U
     const r = await predecir(c, "/leffa_predict_vt", {
       src_image_path: blob(persona, tipoPersona),
       ref_image_path: blob(prenda, "image/jpeg"),
-      ref_acceleration: "False",
+      ref_acceleration: false,
       step: 30,
       scale: 2.5,
       seed: 42,
       // viton_hd es más fiel para la parte de arriba; dress_code es el único que viste pantalones y vestidos.
       vt_model_type: zona === "upper_body" ? "viton_hd" : "dress_code",
       vt_garment_type: zona,
-      vt_repaint: "False",
+      vt_repaint: false,
     });
     return await descargar(r[0]);
   } catch (e) {

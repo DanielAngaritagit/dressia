@@ -43,7 +43,17 @@ class _PantallaPruebaState extends State<PantallaPrueba> {
     try {
       final r = await ServicioIA.instancia.generar3d(tipo, widget.conjuntoId);
       if (mounted) {
-        avisar(context, tipo == 'prueba' ? '¡Listo en ${r['segundos']} s! Así te queda.' : 'Figura 3D lista en ${r['segundos']} s. Gírala con el dedo.');
+        final vestidas = (r['vestidas'] as List?)?.length;
+        final esperadas = (r['esperadas'] as num?)?.toInt();
+        avisar(
+          context,
+          tipo == 'figura'
+              ? 'Figura 3D lista en ${r['segundos']} s. Gírala con el dedo.'
+              : (vestidas != null && esperadas != null && vestidas < esperadas)
+                  ? 'Se vistió sólo «${(r['vestidas'] as List).join('», «')}»: la otra prenda falló. Prueba «Generar de nuevo».'
+                  : '¡Listo en ${r['segundos']} s! Así te queda.',
+          error: vestidas != null && esperadas != null && vestidas < esperadas,
+        );
       }
     } on ErrorIA catch (e) {
       if (mounted) avisar(context, e.mensaje, error: true);
@@ -165,7 +175,7 @@ class _PantallaPruebaState extends State<PantallaPrueba> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Se viste $vestibles.${sinVestir.isEmpty ? '' : ' ${_lista(sinVestir)} aún no se pueden vestir con IA gratuita: se ven como en tu foto.'}',
+          'Se intenta vestir $vestibles.${sinVestir.isEmpty ? '' : ' ${_lista(sinVestir)} aún no se pueden vestir con IA gratuita: se ven como en tu foto.'}',
           textAlign: TextAlign.center,
           style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
