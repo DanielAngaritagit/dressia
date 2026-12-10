@@ -112,14 +112,15 @@ class CollageConjunto extends StatelessWidget {
     if (prendas.isEmpty) {
       return Center(child: Text('Prendas eliminadas', style: TextStyle(color: esquema.outline)));
     }
-    final columnas = prendas.length <= 2 ? 1 : 2;
+    // 1–2 prendas: una columna; 3–4: 2×2; 5–6: 3 columnas (antes la quinta quedaba cortada)
+    final columnas = prendas.length <= 2 ? 1 : (prendas.length <= 4 ? 2 : 3);
     return GridView.count(
       crossAxisCount: columnas,
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.all(8),
       mainAxisSpacing: 6,
       crossAxisSpacing: 6,
-      childAspectRatio: columnas == 1 ? 1.6 : 1,
+      childAspectRatio: columnas == 1 ? 1.6 : (columnas == 3 ? .8 : 1),
       children: [
         for (final p in prendas.take(6))
           DecoratedBox(
