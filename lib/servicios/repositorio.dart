@@ -44,7 +44,14 @@ class Repositorio {
       ? _db.from('conjuntos').insert(c.aMapa())
       : _db.from('conjuntos').update(c.aMapa()).eq('id', c.id!);
 
-  Future<void> eliminarConjunto(String id) => _db.from('conjuntos').delete().eq('id', id);
+  Future<void> eliminarConjunto(Conjunto c) async {
+    await _db.from('conjuntos').delete().eq('id', c.id!);
+    if (c.pruebaFoto != null) await _db.storage.from(_bucket).remove([c.pruebaFoto!]);
+  }
+
+  /// Registra que el usuario aceptó enviar su foto a Hugging Face para generar imágenes.
+  Future<void> aceptarImagen() =>
+      _db.from('perfiles').update({'acepta_imagen': DateTime.now().toUtc().toIso8601String()}).eq('id', uid);
 
   /// Anota si una propuesta del asesor te gustó o no (el asesor evita repetir lo descartado).
   Future<void> valorar(List<String> prendas, {required bool gusta, String? ocasion}) =>

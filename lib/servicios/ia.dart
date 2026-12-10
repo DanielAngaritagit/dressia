@@ -55,6 +55,13 @@ class ServicioIA {
     );
   }
 
+  /// Imagen realista del usuario con TODAS las prendas (tarda ~1–2 min). Si se pasa [conjuntoId],
+  /// la imagen queda guardada en ese conjunto. Devuelve la ruta de la imagen en el bucket.
+  Future<String> verme(List<String> prendas, {String? conjuntoId}) async {
+    final r = await _llamar('verme', {'prendas': prendas, 'conjunto_id': ?conjuntoId});
+    return r['prueba_foto'] as String;
+  }
+
   /// Chat con el estilista: recibe la conversación y devuelve la respuesta, las prendas que menciona
   /// y, si forman un conjunto completo, ese conjunto listo para guardar.
   Future<RespuestaEstilista> estilista(List<MensajeChat> conversacion) async {

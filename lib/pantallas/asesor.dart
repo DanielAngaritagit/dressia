@@ -8,6 +8,7 @@ import '../modelos.dart';
 import '../servicios/ia.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
+import '../widgets/verme.dart';
 
 const _ocasiones = ['Día a día', 'Trabajo', 'Universidad', 'Cita', 'Fiesta', 'Evento formal', 'Deporte', 'Viaje', 'Playa'];
 
@@ -195,7 +196,11 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
                 onSwipe: (anterior, _, direccion) {
                   final c = _propuestas[anterior];
                   _valorar(c, gusta: direccion == CardSwiperDirection.right);
-                  if (direccion == CardSwiperDirection.right) _guardar(c);
+                  if (direccion == CardSwiperDirection.right) {
+                    _guardar(c);
+                  } else if (c.pruebaFoto != null) {
+                    Repositorio.instancia.borrarFoto(c.pruebaFoto!).ignore(); // propuesta descartada: su imagen sobra
+                  }
                   return true;
                 },
                 onEnd: () => setState(() => _propuestas = []),
@@ -203,6 +208,7 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
                   conjunto: _propuestas[i],
                   inclinacion: dx,
                   alCambiarPieza: () => _cambiarPieza(_propuestas[i]),
+                  alVerme: () => _verme(_propuestas[i]),
                 ),
               ),
             ),
@@ -271,6 +277,12 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
     );
   }
 
+  /// Imagen realista del usuario con la propuesta puesta (antes de decidir si la guarda).
+  Future<void> _verme(Conjunto c) async {
+    final ruta = await abrirVerme(context, c);
+    if (ruta != null && mounted) setState(() => c.pruebaFoto = ruta);
+  }
+
   /// Reemplaza una pieza del conjunto por otra de la misma categoría ("este, pero con los tenis blancos").
   Future<void> _cambiarPieza(Conjunto c) async {
     final datos = Armario.de(context);
@@ -300,18 +312,21 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
       ),
     );
     if (nueva == null) return;
+    if (c.pruebaFoto != null) Repositorio.instancia.borrarFoto(c.pruebaFoto!).ignore(); // ya no corresponde
     setState(() {
       c.prendas = [for (final id in c.prendas) id == quitar.id ? nueva : id];
       c.explicacion = 'Versión ajustada por ti.';
+      c.pruebaFoto = null;
     });
   }
 }
 
 class _TarjetaPropuesta extends StatelessWidget {
-  const _TarjetaPropuesta({required this.conjunto, required this.inclinacion, required this.alCambiarPieza});
+  const _TarjetaPropuesta({required this.conjunto, required this.inclinacion, required this.alCambiarPieza, required this.alVerme});
   final Conjunto conjunto;
   final int inclinacion;
   final VoidCallback alCambiarPieza;
+  final VoidCallback alVerme;
 
   @override
   Widget build(BuildContext context) {
@@ -323,7 +338,11 @@ class _TarjetaPropuesta extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: Stack(children: [
-            Positioned.fill(child: CollageConjunto(conjunto: conjunto)),
+            Positioned.fill(
+              child: conjunto.pruebaFoto != null
+                  ? FotoPrivada(conjunto.pruebaFoto!, ajuste: BoxFit.contain)
+                  : CollageConjunto(conjunto: conjunto),
+            ),
             if (guardar || descartar)
               Positioned(
                 top: 16,
@@ -355,10 +374,14 @@ class _TarjetaPropuesta extends StatelessWidget {
               ),
             if (conjunto.explicacion != null)
               Text(conjunto.explicacion!, maxLines: 4, overflow: TextOverflow.ellipsis, style: t.textTheme.bodyMedium),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(onPressed: alCambiarPieza, icon: const Icon(Icons.swap_horiz), label: const Text('Cambiar una pieza')),
-            ),
+            Wrap(alignment: WrapAlignment.end, spacing: 4, children: [
+              TextButton.icon(onPressed: alCambiarPieza, icon: const Icon(Icons.swap_horiz), label: const Text('Cambiar pieza')),
+              FilledButton.tonalIcon(
+                onPressed: alVerme,
+                icon: const Icon(Icons.person_outline),
+                label: Text(conjunto.pruebaFoto == null ? 'Verme con esto' : 'Ver mi imagen'),
+              ),
+            ]),
           ]),
         ),
       ]),

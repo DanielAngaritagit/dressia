@@ -132,7 +132,7 @@ class Prenda {
 }
 
 class Conjunto {
-  Conjunto({this.id, required this.nombre, this.ocasion, required this.prendas, this.explicacion, this.origen = 'manual', this.puntuacion, this.armonia});
+  Conjunto({this.id, required this.nombre, this.ocasion, required this.prendas, this.explicacion, this.origen = 'manual', this.puntuacion, this.armonia, this.pruebaFoto});
 
   final String? id;
   String nombre;
@@ -142,6 +142,7 @@ class Conjunto {
   String origen;
   int? puntuacion; // sólo en propuestas de la IA, no se guarda
   String? armonia; // esquema de color según la IA (no se guarda)
+  String? pruebaFoto; // imagen realista del usuario con el conjunto puesto (bucket)
 
   factory Conjunto.desdeMapa(Map<String, dynamic> m) => Conjunto(
         id: m['id'] as String?,
@@ -152,14 +153,15 @@ class Conjunto {
         origen: m['origen'] as String? ?? 'manual',
         puntuacion: (m['puntuacion'] as num?)?.toInt(),
         armonia: m['armonia'] as String?,
+        pruebaFoto: m['prueba_foto'] as String?,
       );
 
   Map<String, dynamic> aMapa() =>
-      {'nombre': nombre, 'ocasion': ocasion, 'prendas': prendas, 'explicacion': explicacion, 'origen': origen};
+      {'nombre': nombre, 'ocasion': ocasion, 'prendas': prendas, 'explicacion': explicacion, 'origen': origen, 'prueba_foto': pruebaFoto};
 }
 
 class Perfil {
-  Perfil({required this.id, this.nombre, this.alturaCm, this.pesoKg, this.edad, this.genero, this.estilos = const [], this.fotoCuerpo, this.analisis, this.ciudad});
+  Perfil({required this.id, this.nombre, this.alturaCm, this.pesoKg, this.edad, this.genero, this.estilos = const [], this.fotoCuerpo, this.analisis, this.ciudad, this.aceptaImagen});
 
   final String id;
   String? nombre;
@@ -171,6 +173,7 @@ class Perfil {
   String? fotoCuerpo;
   Map<String, dynamic>? analisis;
   String? ciudad; // para el clima real del día
+  DateTime? aceptaImagen; // aceptó enviar su foto a Hugging Face para «Verme con este conjunto»
 
   bool get completo => alturaCm != null && pesoKg != null;
 
@@ -185,6 +188,7 @@ class Perfil {
         fotoCuerpo: m['foto_cuerpo'] as String?,
         analisis: m['analisis'] as Map<String, dynamic>?,
         ciudad: m['ciudad'] as String?,
+        aceptaImagen: DateTime.tryParse(m['acepta_imagen']?.toString() ?? ''),
       );
 
   Map<String, dynamic> aMapa() => {
