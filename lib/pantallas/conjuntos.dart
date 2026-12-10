@@ -33,7 +33,10 @@ class PantallaConjuntos extends StatelessWidget {
     try {
       switch (accion) {
         case 'probar':
-          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PantallaPrueba(conjuntoId: c.id!)));
+          await Navigator.of(context).push(MaterialPageRoute<void>(
+            // La página nueva queda fuera del árbol de Inicio: se le pasa el mismo estado en vivo.
+            builder: (_) => Armario(datos: datos, child: PantallaPrueba(conjuntoId: c.id!)),
+          ));
         case 'usar':
           await repo.marcarUsado(c, datos.prendas);
           if (context.mounted) avisar(context, '¡Anotado! Así el asesor sabe qué usas más.');
