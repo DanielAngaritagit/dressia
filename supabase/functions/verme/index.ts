@@ -3,7 +3,7 @@
 // Sirve para propuestas del asesor aún sin guardar (sólo `prendas`) y para conjuntos guardados (`conjunto_id`).
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { consumirCuota, ErrorVisible, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
-import { aJpeg, collagePrendas, fotoPersona, vestirConjunto } from "../_compartido/hf.ts";
+import { lienzoPrueba, mitadPersona, vestirConjunto } from "../_compartido/hf.ts";
 
 const BUCKET = "armario";
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -38,13 +38,13 @@ function instruccion(prendas: Fila[]): string {
       .filter(Boolean).join(", ");
     return `${i + 1}) ${ROL[p.categoria] ?? "item"}: "${p.nombre ?? p.subcategoria ?? p.categoria}" (${detalle})`;
   }).join("; ");
-  return "Image 1 is a photo of a person. Image 2 is a catalog showing clothing items. " +
-    `Dress the person from image 1 in ALL ${prendas.length} items from image 2, worn together as one outfit: ${lista}. ` +
+  return "The image has two panels. The LEFT panel is a photo of a person. The RIGHT panel is a catalog of clothing items. " +
+    `Edit only the LEFT panel: dress the person in ALL ${prendas.length} items from the right panel, worn together as one outfit: ${lista}. ` +
     "Remove every piece of the person's original clothing and accessories and replace them completely with these items; do not omit any item. " +
-    "Reproduce each item faithfully: same colors, prints, logos, textures and cut as in image 2, with a natural fit. " +
+    "Reproduce each item faithfully: same colors, prints, logos, textures and cut as in the right panel, with a natural fit. " +
     "Keep the person's face, identity, hairstyle, skin tone, body shape and proportions exactly the same. " +
-    "Full-body photo from head to feet, standing naturally facing the camera, in a clean light-gray photo studio with soft daylight. " +
-    "Photorealistic fashion photograph, sharp details.";
+    "In the left panel show the full body from head to feet, standing naturally facing the camera, in a clean light-gray photo studio with soft daylight. " +
+    "Keep the right panel and the two-panel layout unchanged. Photorealistic fashion photograph, sharp details.";
 }
 
 servir(async (req) => {
@@ -75,11 +75,12 @@ servir(async (req) => {
 
   await consumirCuota(supabase);
   const inicio = Date.now();
-  const [persona, collage] = await Promise.all([
-    bajar(supabase, perfil.foto_cuerpo).then(fotoPersona),
-    Promise.all(prendas.map((p) => bajar(supabase, p.foto_recorte ?? p.foto))).then(collagePrendas),
+  const [persona, fotos] = await Promise.all([
+    bajar(supabase, perfil.foto_cuerpo),
+    Promise.all(prendas.map((p) => bajar(supabase, p.foto_recorte ?? p.foto))),
   ]);
-  const imagen = await aJpeg(await vestirConjunto(persona, collage, instruccion(prendas)));
+  const lienzo = await lienzoPrueba(persona, fotos);
+  const imagen = await mitadPersona(await vestirConjunto(lienzo, instruccion(prendas)));
 
   const ruta = `${uid}/pruebas/${Date.now()}.${imagen.ext}`;
   const { error } = await supabase.storage.from(BUCKET).upload(ruta, imagen.bytes, { contentType: imagen.tipo, upsert: false });
