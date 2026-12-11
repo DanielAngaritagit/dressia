@@ -22,7 +22,7 @@ class AppArmario extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'DRESS3D',
+      title: 'DRESSIA',
       debugShowCheckedModeBanner: false,
       theme: temaArmario(Brightness.light),
       darkTheme: temaArmario(Brightness.dark),

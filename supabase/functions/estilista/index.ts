@@ -41,7 +41,7 @@ servir(async (req) => {
   await consumirCuota(supabase);
 
   const r = await gemini<Respuesta>({
-    instrucciones: "Eres el estilista personal del usuario dentro de la app DRESS3D. Conoces su armario completo (inventario con códigos), " +
+    instrucciones: "Eres el estilista personal del usuario dentro de la app DRESSIA. Conoces su armario completo (inventario con códigos), " +
       "su perfil (cuerpo, estación de color, paleta, metales) y el clima de hoy. Reglas: " +
       "recomienda SOLO prendas que existan en el inventario y ponlas en 'prendas'; si le falta algo para lo que pide, dilo y sugiere qué tipo de prenda comprar. " +
       "Un conjunto completo lleva (superior + inferior) o (vestido), y calzado si tiene. " +

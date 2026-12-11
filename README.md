@@ -1,4 +1,4 @@
-# DRESS3D
+# DRESSIA
 
 Armario digital con asesor de moda. App de **Android** y versión **web para el PC** (sólo el dueño),
 sincronizadas en vivo con Supabase. Uso privado: el dueño y los amigos que él invite.
@@ -71,7 +71,7 @@ Supabase gratis pausa el proyecto tras 7 días sin uso; se reactiva con un clic 
    En Chrome/Edge: menú → *Instalar app* para tenerla como aplicación.
    Prueba local sin Render: `./compilar-web.ps1` → http://localhost/armario-web/
 6. **Celular:** `./compilar-android.ps1` → sube la APK a Firebase App Distribution (App Tester avisa la
-   actualización) y deja una copia `DRESS3D.apk` en OneDrive.
+   actualización) y deja una copia `DRESSIA.apk` en OneDrive.
 
 ## Desarrollo
 
