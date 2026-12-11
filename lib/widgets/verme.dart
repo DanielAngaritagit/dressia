@@ -53,18 +53,18 @@ class _PantallaVermeState extends State<_PantallaVerme> {
       final rutas = [perfil.fotoCuerpo!, for (final p in prendas) p.fotoVisible];
       final bytes = await Future.wait(rutas.map(repo.bajarFoto));
       etapa = 'abrir el menú de compartir';
+      // Los nombres van aparte: en Android, XFile.fromData ignora `name` (devuelve '').
+      final nombres = [
+        for (var i = 0; i < rutas.length; i++) '${i + 1}-${i == 0 ? 'yo' : 'prenda'}.${rutas[i].endsWith('.png') ? 'png' : 'jpg'}',
+      ];
       final archivos = [
         for (var i = 0; i < rutas.length; i++)
-          XFile.fromData(
-            bytes[i],
-            name: '${i + 1}-${i == 0 ? 'yo' : 'prenda'}.${rutas[i].endsWith('.png') ? 'png' : 'jpg'}',
-            mimeType: rutas[i].endsWith('.png') ? 'image/png' : 'image/jpeg',
-          ),
+          XFile.fromData(bytes[i], name: nombres[i], mimeType: rutas[i].endsWith('.png') ? 'image/png' : 'image/jpeg'),
       ];
       final r = await SharePlus.instance.share(ShareParams(
         text: texto,
         files: archivos,
-        fileNameOverrides: [for (final a in archivos) a.name],
+        fileNameOverrides: nombres,
         mailToFallbackEnabled: false,
         sharePositionOrigin: origen,
       ));
