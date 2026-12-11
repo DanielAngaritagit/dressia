@@ -45,11 +45,14 @@ class _PantallaVermeState extends State<_PantallaVerme> {
   Future<void> _compartir(Perfil perfil, List<Prenda> prendas, String texto, Rect? origen) async {
     setState(() => _compartiendo = true);
     final repo = Repositorio.instancia;
+    String etapa = 'copiar la instrucción';
     try {
       // Algunas apps ignoran el texto cuando llegan fotos: se deja copiado para pegarlo.
       await _copiar(texto, avisarlo: false);
+      etapa = 'descargar las fotos';
       final rutas = [perfil.fotoCuerpo!, for (final p in prendas) p.fotoVisible];
       final bytes = await Future.wait(rutas.map(repo.bajarFoto));
+      etapa = 'abrir el menú de compartir';
       final archivos = [
         for (var i = 0; i < rutas.length; i++)
           XFile.fromData(
@@ -71,8 +74,21 @@ class _PantallaVermeState extends State<_PantallaVerme> {
             ? 'Fotos descargadas e instrucción copiada. Adjúntalas en Gemini o ChatGPT y pega el texto.'
             : 'Listo. Si la instrucción no aparece en el chat, pégala: ya está copiada.');
       }
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudieron preparar las fotos. Revisa tu conexión.', error: true);
+    } catch (e) {
+      debugPrint('Compartir ($etapa): $e');
+      if (!mounted) return;
+      final detalle = e.toString();
+      avisar(
+        context,
+        'No se pudo $etapa. Detalle: ${detalle.length > 160 ? '${detalle.substring(0, 160)}…' : detalle}',
+        error: true,
+      );
+      // Respaldo: al menos la instrucción, para pegarla con fotos adjuntadas a mano.
+      if (etapa == 'abrir el menú de compartir') {
+        try {
+          await SharePlus.instance.share(ShareParams(text: texto, sharePositionOrigin: origen));
+        } catch (_) {}
+      }
     } finally {
       if (mounted) setState(() => _compartiendo = false);
     }
