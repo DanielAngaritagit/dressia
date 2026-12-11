@@ -32,8 +32,10 @@ class ServicioIA {
   }
 
   /// Ficha automática de una prenda a partir de su foto (JPEG ya reducido).
-  Future<Map<String, dynamic>> clasificar(Uint8List jpeg) =>
-      _llamar('clasificar-prenda', {'imagen': 'data:image/jpeg;base64,${base64Encode(jpeg)}'});
+  /// Ficha de la prenda. Si hay varias fotos (frente, espalda, detalle), la IA las ve todas juntas.
+  Future<Map<String, dynamic>> clasificar(List<Uint8List> jpegs) => _llamar('clasificar-prenda', {
+        'imagenes': [for (final j in jpegs.take(4)) 'data:image/jpeg;base64,${base64Encode(j)}'],
+      });
 
   /// Análisis de estilo personal; la foto es opcional.
   Future<Map<String, dynamic>> analizarPerfil(Uint8List? jpegCuerpo) => _llamar('analizar-perfil', {

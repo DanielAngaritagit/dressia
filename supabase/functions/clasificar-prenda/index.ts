@@ -29,8 +29,10 @@ const esquema = {
 
 servir(async (req) => {
   const { supabase } = await usuarioDe(req);
-  const { imagen } = await req.json();
-  const img = imagenDe(imagen)!;
+  const cuerpo = await req.json().catch(() => ({}));
+  // `imagenes`: varias fotos de la MISMA prenda (frente, espalda, detalle). `imagen`: versión anterior de la app.
+  const fuentes: unknown[] = Array.isArray(cuerpo.imagenes) ? cuerpo.imagenes.slice(0, 4) : [cuerpo.imagen];
+  const imgs = fuentes.map((x) => imagenDe(x)!);
   await consumirCuota(supabase);
 
   const ficha = await gemini<Record<string, unknown>>({
@@ -42,9 +44,14 @@ servir(async (req) => {
       "Colores: sólo los de la prenda (ignora el fondo, sombras y reflejos), con nombres precisos " +
       "(azul marino, verde oliva, beige, vinotinto…) y su hex aproximado bajo luz neutra. " +
       "Nombre: tipo + rasgo distintivo + color (p. ej. 'Camisa de lino blanca', 'Jean recto azul claro'). " +
+      "Si tiene estampado, logo o texto, el nombre lo menciona en pocas palabras para distinguirla de otras parecidas " +
+      "(p. ej. 'Camiseta blanca estampado tigre', 'Camiseta blanca logo NASA'). " +
+      "Si recibes varias fotos, son la MISMA prenda desde distintos ángulos (frente, espalda, detalle): combínalas en una sola ficha. " +
       "Formalidad: 1 deportivo/playa, 2 casual, 3 smart casual, 4 oficina formal, 5 gala.",
-    texto: "Cataloga la prenda o accesorio principal de esta foto.",
-    imagenes: [img],
+    texto: imgs.length > 1
+      ? `Cataloga esta prenda. Las ${imgs.length} fotos son la misma prenda (la primera es la principal).`
+      : "Cataloga la prenda o accesorio principal de esta foto.",
+    imagenes: imgs,
     esquema,
     temperatura: 0.2,
   });

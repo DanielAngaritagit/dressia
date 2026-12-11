@@ -60,4 +60,15 @@ void main() {
     expect(t, contains('2. Chino beige (parte de abajo) → foto 3'));
     expect(t, contains('3. Tenis negros (calzado, en ambos pies; color negro, rojo) → foto 4'));
   });
+
+  test('instrucción: las fotos extra de una prenda se numeran seguidas', () {
+    final t = instruccionImagen([
+      Prenda(categoria: Categoria.superior, foto: 's.jpg', nombre: 'Camiseta blanca estampado tigre', fotosExtra: ['a.jpg', 'b.jpg']),
+      Prenda(categoria: Categoria.inferior, foto: 'i.jpg', nombre: 'Jean azul'),
+    ]);
+    expect(t, contains('Te adjunto 5 fotos'));
+    expect(t, contains('→ fotos 2, 3 y 4'));
+    expect(t, contains('Jean azul (parte de abajo) → foto 5'));
+    expect(t, contains('son la misma prenda'));
+  });
 }

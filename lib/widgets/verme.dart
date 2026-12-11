@@ -50,7 +50,8 @@ class _PantallaVermeState extends State<_PantallaVerme> {
       // Algunas apps ignoran el texto cuando llegan fotos: se deja copiado para pegarlo.
       await _copiar(texto, avisarlo: false);
       etapa = 'descargar las fotos';
-      final rutas = [perfil.fotoCuerpo!, for (final p in prendas) p.fotoVisible];
+      // Mismo orden que la instrucción: tú, y por prenda su foto principal y luego las extra.
+      final rutas = [perfil.fotoCuerpo!, for (final p in prendas) ...[p.fotoVisible, ...p.fotosExtra]];
       final bytes = await Future.wait(rutas.map(repo.bajarFoto));
       etapa = 'abrir el menú de compartir';
       // Los nombres van aparte: en Android, XFile.fromData ignora `name` (devuelve '').
@@ -128,6 +129,7 @@ class _PantallaVermeState extends State<_PantallaVerme> {
     final perfil = datos.perfil;
     final prendas = ordenarParaFoto(datos.prendasDe(widget.conjunto));
     final texto = instruccionImagen(prendas);
+    final totalFotos = 1 + prendas.fold<int>(0, (s, p) => s + 1 + p.fotosExtra.length);
     final t = Theme.of(context);
     final ocupado = _compartiendo || _subiendo;
 
@@ -175,7 +177,7 @@ class _PantallaVermeState extends State<_PantallaVerme> {
               icon: _compartiendo
                   ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : Icon(kIsWeb ? Icons.download : Icons.share),
-              label: Text(kIsWeb ? 'Compartir o descargar ${prendas.length + 1} fotos' : 'Compartir ${prendas.length + 1} fotos'),
+              label: Text(kIsWeb ? 'Compartir o descargar $totalFotos fotos' : 'Compartir $totalFotos fotos'),
             ),
           ),
           const SizedBox(height: 6),

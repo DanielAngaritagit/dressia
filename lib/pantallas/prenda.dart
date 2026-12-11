@@ -9,6 +9,7 @@ import '../servicios/imagenes.dart';
 import '../servicios/recorte.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
+import '../widgets/fotos_extra.dart';
 
 /// Agregar prenda: foto → fondo eliminado en el dispositivo → ficha automática con IA → revisar y guardar.
 class PantallaNuevaPrenda extends StatefulWidget {
@@ -20,6 +21,8 @@ class PantallaNuevaPrenda extends StatefulWidget {
 
 class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   Uint8List? _original, _recorte, _jpegIA;
+  final _extras = <Uint8List>[]; // fotos extra (aún sin subir)
+  final _extrasIA = <Uint8List>[]; // las mismas, reducidas para la IA
   final _prenda = Prenda(categoria: Categoria.superior, foto: '');
   String? _paso; // texto del proceso en curso
   String? _avisoIA;
@@ -45,7 +48,7 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
       _jpegIA = await Imagenes.jpeg(jpeg, lado: 768, calidad: 80);
       final resultados = await Future.wait<Object?>([
         quitarFondo(jpeg).then((png) async => png == null ? null : await Imagenes.pngRecorte(png)),
-        _clasificar(_jpegIA!),
+        _clasificar([_jpegIA!, ..._extrasIA]),
       ]);
       _recorte = resultados[0] as Uint8List?;
       _aplicarFicha(resultados[1]);
@@ -59,8 +62,8 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   }
 
   /// Devuelve la ficha (Map) o el error, sin lanzar: la prenda se puede guardar aunque la IA falle.
-  Future<Object?> _clasificar(Uint8List jpeg) =>
-      ServicioIA.instancia.clasificar(jpeg).then<Object?>((f) => f, onError: (Object e) => e);
+  Future<Object?> _clasificar(List<Uint8List> jpegs) =>
+      ServicioIA.instancia.clasificar(jpegs).then<Object?>((f) => f, onError: (Object e) => e);
 
   void _aplicarFicha(Object? ficha) {
     if (ficha is Map<String, dynamic>) {
@@ -86,7 +89,7 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   Future<void> _reintentarIA() async {
     if (_jpegIA == null) return;
     setState(() => _paso = 'Consultando de nuevo a la IA…');
-    final ficha = await _clasificar(_jpegIA!);
+    final ficha = await _clasificar([_jpegIA!, ..._extrasIA]);
     if (!mounted) return;
     _aplicarFicha(ficha);
     await _medirColores();
@@ -94,6 +97,21 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
     setState(() => _paso = null);
     if (_avisoIA == null) avisar(context, 'Ficha completada por la IA.');
   }
+
+  Future<void> _agregarExtra() async {
+    final jpeg = await elegirFotoExtra(context);
+    if (jpeg == null || !mounted) return;
+    final paraIA = await Imagenes.jpeg(jpeg, lado: 768, calidad: 80);
+    setState(() {
+      _extras.add(jpeg);
+      _extrasIA.add(paraIA);
+    });
+  }
+
+  void _quitarExtra(int i) => setState(() {
+        _extras.removeAt(i);
+        _extrasIA.removeAt(i);
+      });
 
   Future<void> _guardar() async {
     if (_original == null) return;
@@ -106,6 +124,12 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
       if (_recorte != null) {
         _prenda.fotoRecorte = await repo.subirFoto(_recorte!, carpeta: 'prendas', extension: 'png');
         subidas.add(_prenda.fotoRecorte!);
+      }
+      _prenda.fotosExtra = [];
+      for (final e in _extras) {
+        final ruta = await repo.subirFoto(e, carpeta: 'prendas', extension: 'jpg');
+        subidas.add(ruta);
+        _prenda.fotosExtra = [..._prenda.fotosExtra, ruta];
       }
       await repo.crearPrenda(_prenda);
       if (!mounted) return;
@@ -201,6 +225,17 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text('No se pudo quitar el fondo: se guardará la foto completa.', style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
                     ),
+                  TiraFotosExtra(fotos: _extras, alAgregar: _agregarExtra, alQuitar: _quitarExtra, ocupado: _guardando),
+                  if (_extras.isNotEmpty)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _guardando ? null : _reintentarIA,
+                        icon: const Icon(Icons.auto_awesome),
+                        label: Text('Actualizar ficha con las ${_extras.length + 1} fotos'),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
                   FormularioPrenda(prenda: _prenda),
                   const SizedBox(height: 16),
                   FilledButton.icon(
@@ -241,7 +276,77 @@ class PantallaDetallePrenda extends StatefulWidget {
 }
 
 class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
-  bool _guardando = false;
+  bool _guardando = false, _subiendoExtra = false, _leyendo = false;
+  int _versionFicha = 0; // cambia al aplicar una ficha nueva de la IA para redibujar el formulario
+
+  /// Las fotos extra se guardan al momento (no esperan a «Guardar cambios»).
+  Future<void> _agregarExtra() async {
+    final p = widget.prenda;
+    final jpeg = await elegirFotoExtra(context);
+    if (jpeg == null || !mounted) return;
+    setState(() => _subiendoExtra = true);
+    final repo = Repositorio.instancia;
+    String? ruta;
+    try {
+      ruta = await repo.subirFoto(jpeg, carpeta: 'prendas', extension: 'jpg');
+      p.fotosExtra = [...p.fotosExtra, ruta];
+      await repo.guardarFotosExtra(p);
+    } catch (_) {
+      if (ruta != null) {
+        p.fotosExtra = p.fotosExtra.where((r) => r != ruta).toList();
+        repo.borrarFoto(ruta).ignore();
+      }
+      if (mounted) avisar(context, 'No se pudo subir la foto.', error: true);
+    } finally {
+      if (mounted) setState(() => _subiendoExtra = false);
+    }
+  }
+
+  Future<void> _quitarExtra(int i) async {
+    final p = widget.prenda;
+    final ruta = p.fotosExtra[i];
+    final antes = p.fotosExtra;
+    setState(() => p.fotosExtra = [...antes]..removeAt(i));
+    try {
+      await Repositorio.instancia.guardarFotosExtra(p);
+      Repositorio.instancia.borrarFoto(ruta).ignore();
+    } catch (_) {
+      if (mounted) {
+        setState(() => p.fotosExtra = antes);
+        avisar(context, 'No se pudo quitar la foto.', error: true);
+      }
+    }
+  }
+
+  /// Vuelve a pedir la ficha a la IA viendo la foto principal y las extra. No guarda: el usuario revisa y guarda.
+  Future<void> _releerFicha() async {
+    final p = widget.prenda;
+    setState(() => _leyendo = true);
+    try {
+      final repo = Repositorio.instancia;
+      final fotos = await Future.wait([p.foto, ...p.fotosExtra].map(repo.bajarFoto));
+      final paraIA = await Future.wait(fotos.map((f) => Imagenes.jpeg(f, lado: 768, calidad: 80)));
+      final ficha = await ServicioIA.instancia.clasificar(paraIA);
+      final favorita = p.favorita;
+      p.aplicarFicha(ficha);
+      p.favorita = favorita;
+      if (p.fotoRecorte != null && p.coloresHex.isNotEmpty) {
+        try {
+          final medidos = await Imagenes.coloresDominantes(await repo.bajarFoto(p.fotoRecorte!));
+          p.coloresHex = Imagenes.ajustarColores(p.coloresHex, medidos);
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() => _versionFicha++);
+      avisar(context, 'Ficha actualizada. Revísala y toca «Guardar cambios».');
+    } on ErrorIA catch (e) {
+      if (mounted) avisar(context, e.mensaje, error: true);
+    } catch (_) {
+      if (mounted) avisar(context, 'No se pudo actualizar la ficha. Revisa tu conexión.', error: true);
+    } finally {
+      if (mounted) setState(() => _leyendo = false);
+    }
+  }
 
   Future<void> _guardar() async {
     setState(() => _guardando = true);
@@ -316,7 +421,20 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
                 label: const Text('Armar conjuntos con esta prenda'),
               ),
               const SizedBox(height: 16),
-              FormularioPrenda(prenda: p),
+              TiraFotosExtra(fotos: p.fotosExtra, alAgregar: _agregarExtra, alQuitar: _quitarExtra, ocupado: _subiendoExtra),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _leyendo || _subiendoExtra ? null : _releerFicha,
+                  icon: _leyendo
+                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.auto_awesome),
+                  label: Text(p.fotosExtra.isEmpty ? 'Volver a leer la ficha con IA' : 'Actualizar ficha con las ${p.fotosExtra.length + 1} fotos'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              FormularioPrenda(key: ValueKey(_versionFicha), prenda: p),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _guardando ? null : _guardar,

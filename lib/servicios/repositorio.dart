@@ -26,9 +26,12 @@ class Repositorio {
 
   Future<void> actualizarPrenda(Prenda p) => _db.from('prendas').update(p.aMapa()).eq('id', p.id!);
 
+  /// Guarda sólo la lista de fotos extra (se sube/borra al momento, sin esperar «Guardar cambios»).
+  Future<void> guardarFotosExtra(Prenda p) => _db.from('prendas').update({'fotos_extra': p.fotosExtra}).eq('id', p.id!);
+
   Future<void> eliminarPrenda(Prenda p) async {
     await _db.from('prendas').delete().eq('id', p.id!);
-    final rutas = [p.foto, if (p.fotoRecorte != null) p.fotoRecorte!];
+    final rutas = [p.foto, if (p.fotoRecorte != null) p.fotoRecorte!, ...p.fotosExtra];
     await _db.storage.from(_bucket).remove(rutas);
   }
 

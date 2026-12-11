@@ -47,6 +47,7 @@ class Prenda {
     this.temporadas = const [],
     required this.foto,
     this.fotoRecorte,
+    this.fotosExtra = const [],
     this.favorita = false,
     this.vecesUsada = 0,
     this.material,
@@ -66,6 +67,8 @@ class Prenda {
   List<String> temporadas;
   String foto;
   String? fotoRecorte;
+  /// Hasta 3 fotos más (espalda, detalle del estampado…).
+  List<String> fotosExtra;
   bool favorita;
   int vecesUsada;
   String? material;
@@ -74,6 +77,9 @@ class Prenda {
 
   /// Foto que se muestra: la recortada (sin fondo) si existe.
   String get fotoVisible => fotoRecorte ?? foto;
+
+  /// Máximo de fotos extra por prenda (igual que la restricción de la base de datos).
+  static const maxFotosExtra = 3;
   String get titulo => (nombre?.isNotEmpty ?? false) ? nombre! : (subcategoria ?? categoria.titulo);
 
   factory Prenda.desdeMapa(Map<String, dynamic> m) => Prenda(
@@ -89,6 +95,7 @@ class Prenda {
         temporadas: _lista(m['temporadas']),
         foto: m['foto'] as String,
         fotoRecorte: m['foto_recorte'] as String?,
+        fotosExtra: _lista(m['fotos_extra']),
         favorita: m['favorita'] as bool? ?? false,
         vecesUsada: (m['veces_usada'] as num?)?.toInt() ?? 0,
         material: m['material'] as String?,
@@ -108,6 +115,7 @@ class Prenda {
         'temporadas': temporadas,
         'foto': foto,
         'foto_recorte': fotoRecorte,
+        'fotos_extra': fotosExtra,
         'favorita': favorita,
         'material': material,
         'ajuste': ajuste,
