@@ -15,10 +15,14 @@ En **iPhone** se usa la versión web: Safari → *Compartir* → *Añadir a pant
   izquierda = descartar). **Aprende**: no repite lo que guardaste ni lo que descartaste y rota las prendas poco usadas.
   Cada propuesta indica su armonía de color. También se puede armar a mano.
 - **Estilista (chat)**: preguntas libres respondidas con tus prendas; si arma un conjunto completo, se guarda con un toque.
+- **Verme con este conjunto**: la app arma tus fotos (cuerpo + prendas, numeradas) y una instrucción detallada
+  para pedirle la imagen a Gemini, ChatGPT u otra IA (compartir en Android; compartir o descargar en la web).
+  La imagen resultante se puede subir y queda guardada con el conjunto.
 - Conjuntos guardados, "lo usé hoy", favoritas, búsqueda y filtros.
 
 Se probó un probador virtual y vista 3D con modelos gratuitos de Hugging Face (2026-12); se retiró por calidad
-insuficiente en el plan gratuito.
+insuficiente en el plan gratuito. Generar la imagen en el servidor (Qwen-Image-Edit) tampoco cabía en la cuota
+gratis de GPU, por eso la imagen se pide a la IA que el usuario ya usa.
 
 ## Arquitectura
 

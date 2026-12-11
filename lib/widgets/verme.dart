@@ -1,13 +1,19 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../estado.dart';
 import '../modelos.dart';
-import '../servicios/ia.dart';
+import '../servicios/imagenes.dart';
+import '../servicios/instruccion.dart';
 import '../servicios/repositorio.dart';
 import 'comunes.dart';
 
-/// Abre «Verme con este conjunto». Devuelve la ruta de la imagen generada (o null si no se generó).
-/// Si el conjunto ya está guardado (tiene id), la imagen queda asociada a él en el servidor.
+/// Abre «Verme con este conjunto»: arma la instrucción y las fotos para pedirle la imagen a Gemini, ChatGPT, etc.
+/// y permite subir la imagen resultante. Devuelve la ruta de la imagen subida (o null si no se subió).
 Future<String?> abrirVerme(BuildContext context, Conjunto conjunto) {
   final datos = Armario.de(context);
   return Navigator.of(context).push<String>(MaterialPageRoute(
@@ -27,32 +33,76 @@ class _PantallaVerme extends StatefulWidget {
 
 class _PantallaVermeState extends State<_PantallaVerme> {
   late String? _imagen = widget.conjunto.pruebaFoto;
-  String? _nueva; // generada en esta pantalla
-  bool _generando = false, _aceptando = false;
+  String? _nueva; // subida en esta pantalla
+  bool _compartiendo = false, _subiendo = false;
 
-  Future<void> _generar() async {
-    setState(() => _generando = true);
+  Future<void> _copiar(String texto, {bool avisarlo = true}) async {
+    await Clipboard.setData(ClipboardData(text: texto));
+    if (avisarlo && mounted) avisar(context, 'Instrucción copiada.');
+  }
+
+  /// Comparte tu foto + las de las prendas + la instrucción (en la web, si no se puede, las descarga).
+  Future<void> _compartir(Perfil perfil, List<Prenda> prendas, String texto, Rect? origen) async {
+    setState(() => _compartiendo = true);
+    final repo = Repositorio.instancia;
     try {
-      final viejo = _imagen;
-      final ruta = await ServicioIA.instancia.verme(widget.conjunto.prendas, conjuntoId: widget.conjunto.id);
-      // En propuestas sin guardar, la imagen anterior ya no sirve (en conjuntos guardados la borra el servidor).
-      if (widget.conjunto.id == null && viejo != null) Repositorio.instancia.borrarFoto(viejo).ignore();
-      setState(() => _imagen = _nueva = ruta);
-    } on ErrorIA catch (e) {
-      if (mounted) avisar(context, e.mensaje, error: true);
+      // Algunas apps ignoran el texto cuando llegan fotos: se deja copiado para pegarlo.
+      await _copiar(texto, avisarlo: false);
+      final rutas = [perfil.fotoCuerpo!, for (final p in prendas) p.fotoVisible];
+      final bytes = await Future.wait(rutas.map(repo.bajarFoto));
+      final archivos = [
+        for (var i = 0; i < rutas.length; i++)
+          XFile.fromData(
+            bytes[i],
+            name: '${i + 1}-${i == 0 ? 'yo' : 'prenda'}.${rutas[i].endsWith('.png') ? 'png' : 'jpg'}',
+            mimeType: rutas[i].endsWith('.png') ? 'image/png' : 'image/jpeg',
+          ),
+      ];
+      final r = await SharePlus.instance.share(ShareParams(
+        text: texto,
+        files: archivos,
+        fileNameOverrides: [for (final a in archivos) a.name],
+        mailToFallbackEnabled: false,
+        sharePositionOrigin: origen,
+      ));
+      if (!mounted) return;
+      if (r.status != ShareResultStatus.dismissed) {
+        avisar(context, kIsWeb && r.status == ShareResultStatus.unavailable
+            ? 'Fotos descargadas e instrucción copiada. Adjúntalas en Gemini o ChatGPT y pega el texto.'
+            : 'Listo. Si la instrucción no aparece en el chat, pégala: ya está copiada.');
+      }
+    } catch (_) {
+      if (mounted) avisar(context, 'No se pudieron preparar las fotos. Revisa tu conexión.', error: true);
     } finally {
-      if (mounted) setState(() => _generando = false);
+      if (mounted) setState(() => _compartiendo = false);
     }
   }
 
-  Future<void> _aceptar() async {
-    setState(() => _aceptando = true);
+  Future<void> _abrir(String url) async {
+    if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication) && mounted) {
+      avisar(context, 'No se pudo abrir el enlace.', error: true);
+    }
+  }
+
+  /// Sube la imagen que te generó la otra IA y la asocia al conjunto.
+  Future<void> _subir() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2048, maxHeight: 2048);
+    if (x == null) return;
+    setState(() => _subiendo = true);
+    final repo = Repositorio.instancia;
     try {
-      await Repositorio.instancia.aceptarImagen();
+      final jpeg = await Imagenes.jpeg(await x.readAsBytes(), lado: 1600);
+      final ruta = await repo.subirFoto(jpeg, carpeta: 'pruebas', extension: 'jpg');
+      final viejo = _imagen;
+      final c = widget.conjunto;
+      if (c.id != null) await repo.guardarConjunto(c..pruebaFoto = ruta);
+      if (viejo != null) repo.borrarFoto(viejo).ignore();
+      setState(() => _imagen = _nueva = ruta);
+      if (mounted) avisar(context, 'Imagen guardada con el conjunto.');
     } catch (_) {
-      if (mounted) avisar(context, 'No se pudo guardar. Revisa tu conexión.', error: true);
+      if (mounted) avisar(context, 'No se pudo subir la imagen.', error: true);
     } finally {
-      if (mounted) setState(() => _aceptando = false);
+      if (mounted) setState(() => _subiendo = false);
     }
   }
 
@@ -60,19 +110,19 @@ class _PantallaVermeState extends State<_PantallaVerme> {
   Widget build(BuildContext context) {
     final datos = Armario.de(context);
     final perfil = datos.perfil;
-    final prendas = datos.prendasDe(widget.conjunto);
+    final prendas = ordenarParaFoto(datos.prendasDe(widget.conjunto));
+    final texto = instruccionImagen(prendas);
     final t = Theme.of(context);
+    final ocupado = _compartiendo || _subiendo;
 
     Widget cuerpo;
     if (perfil == null) {
       cuerpo = const Center(child: CircularProgressIndicator());
-    } else if (perfil.aceptaImagen == null) {
-      cuerpo = _AvisoPrivacidad(aceptando: _aceptando, alAceptar: _aceptar);
     } else if (perfil.fotoCuerpo == null) {
       cuerpo = const Vacio(
         icono: Icons.accessibility_new,
         titulo: 'Falta tu foto de cuerpo completo',
-        texto: 'Súbela en la pestaña Perfil: de la cabeza a los pies, de frente, con buena luz. Con ella la IA te viste.',
+        texto: 'Súbela en la pestaña Perfil: de la cabeza a los pies, de frente, con buena luz. La IA la usa para vestirte.',
       );
     } else {
       final vista = AspectRatio(
@@ -80,44 +130,76 @@ class _PantallaVermeState extends State<_PantallaVerme> {
         child: Card(
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
-          child: _generando
-              ? const _Generando()
+          child: _subiendo
+              ? const Center(child: CircularProgressIndicator())
               : _imagen != null
                   ? InteractiveViewer(maxScale: 4, child: FotoPrivada(_imagen!, ajuste: BoxFit.contain))
-                  : Column(children: [
-                      Expanded(child: CollageConjunto(conjunto: widget.conjunto)),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        child: Text('La IA te mostrará con estas ${prendas.length} prendas puestas.', textAlign: TextAlign.center),
-                      ),
-                    ]),
+                  : CollageConjunto(conjunto: widget.conjunto),
         ),
       );
+
       final controles = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(widget.conjunto.nombre, style: t.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final p in prendas)
-            Chip(
-              avatar: SizedBox.square(dimension: 24, child: FotoPrivada(p.fotoVisible)),
-              label: Text(p.titulo),
-              visualDensity: VisualDensity.compact,
-            ),
-        ]),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: _generando ? null : _generar,
-          icon: Icon(_imagen == null ? Icons.auto_awesome : Icons.refresh),
-          label: Text(_imagen == null ? 'Generar mi imagen' : 'Generar de nuevo'),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         Text(
-          'Tarda 1–2 minutos. Usa la cuota gratuita del día, compartida por todos (unas 5 imágenes diarias).',
-          style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+          'Pídele la foto a Gemini, ChatGPT u otra IA: te damos tus fotos y la instrucción lista.',
+          style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
+        _Paso(numero: 1, titulo: 'Envía las fotos y la instrucción', children: [
+          Builder(
+            builder: (b) => FilledButton.icon(
+              onPressed: ocupado
+                  ? null
+                  : () {
+                      final caja = b.findRenderObject() as RenderBox?;
+                      final origen = caja == null ? null : caja.localToGlobal(Offset.zero) & caja.size;
+                      _compartir(perfil, prendas, texto, origen);
+                    },
+              icon: _compartiendo
+                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(kIsWeb ? Icons.download : Icons.share),
+              label: Text(kIsWeb ? 'Compartir o descargar ${prendas.length + 1} fotos' : 'Compartir ${prendas.length + 1} fotos'),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Elige Gemini o ChatGPT en el menú. La instrucción queda copiada: si no aparece en el chat, pégala.',
+            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(
+              onPressed: () => _abrir('https://gemini.google.com/app'),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Abrir Gemini'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _abrir('https://chatgpt.com/'),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Abrir ChatGPT'),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          _Instruccion(texto: texto, alCopiar: () => _copiar(texto)),
+        ]),
+        const SizedBox(height: 12),
+        _Paso(numero: 2, titulo: 'Guarda la imagen aquí (opcional)', children: [
+          Text(
+            'Descarga la foto que te hizo la IA y súbela: queda con este conjunto en tu armario privado.',
+            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: ocupado ? null : _subir,
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            label: Text(_imagen == null ? 'Subir la imagen' : 'Cambiar la imagen'),
+          ),
+        ]),
+        const SizedBox(height: 12),
         const _Consejos(),
       ]);
+
       cuerpo = LayoutBuilder(
         builder: (context, c) => SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -128,10 +210,10 @@ class _PantallaVermeState extends State<_PantallaVerme> {
                   ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(flex: 5, child: vista),
                       const SizedBox(width: 24),
-                      Expanded(flex: 4, child: controles),
+                      Expanded(flex: 5, child: controles),
                     ])
                   : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .65), child: vista),
+                      ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .5), child: vista),
                       const SizedBox(height: 16),
                       controles,
                     ]),
@@ -142,17 +224,14 @@ class _PantallaVermeState extends State<_PantallaVerme> {
     }
 
     return PopScope(
-      canPop: !_generando,
-      onPopInvokedWithResult: (salio, _) {
-        if (!salio && _generando) avisar(context, 'Espera a que termine la imagen.');
-      },
+      canPop: !_subiendo,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Verme con este conjunto'),
           leading: IconButton(
             tooltip: 'Cerrar',
             icon: const Icon(Icons.close),
-            onPressed: _generando ? null : () => Navigator.of(context).pop(_nueva),
+            onPressed: _subiendo ? null : () => Navigator.of(context).pop(_nueva),
           ),
         ),
         body: cuerpo,
@@ -161,28 +240,62 @@ class _PantallaVermeState extends State<_PantallaVerme> {
   }
 }
 
-class _Generando extends StatelessWidget {
-  const _Generando();
+class _Paso extends StatelessWidget {
+  const _Paso({required this.numero, required this.titulo, required this.children});
+  final int numero;
+  final String titulo;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    return Center(
+    return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const CircularProgressIndicator(),
-          const SizedBox(height: 16),
-          Text('Vistiéndote con todo el conjunto…', style: t.textTheme.titleSmall, textAlign: TextAlign.center),
-          const SizedBox(height: 4),
-          StreamBuilder<int>(
-            stream: Stream.periodic(const Duration(seconds: 1), (i) => i + 1),
-            builder: (context, s) => Text(
-              '${s.data ?? 0} s · suele tardar entre 1 y 2 minutos',
-              style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            CircleAvatar(
+              radius: 12,
+              backgroundColor: t.colorScheme.primary,
+              child: Text('$numero', style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onPrimary)),
             ),
-          ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(titulo, style: t.textTheme.titleSmall)),
+          ]),
+          const SizedBox(height: 10),
+          ...children,
         ]),
+      ),
+    );
+  }
+}
+
+class _Instruccion extends StatelessWidget {
+  const _Instruccion({required this.texto, required this.alCopiar});
+  final String texto;
+  final VoidCallback alCopiar;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Theme(
+      data: t.copyWith(dividerColor: Colors.transparent),
+      child: Material(
+        color: t.colorScheme.surfaceContainerHighest.withValues(alpha: .5),
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          title: Text('Ver instrucción', style: t.textTheme.labelLarge),
+          trailing: IconButton(tooltip: 'Copiar instrucción', icon: const Icon(Icons.copy), onPressed: alCopiar),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
+              child: SingleChildScrollView(child: SelectableText(texto, style: t.textTheme.bodySmall)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -196,7 +309,7 @@ class _Consejos extends StatelessWidget {
     final t = Theme.of(context);
     Widget consejo(IconData i, String texto) => Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Row(children: [
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(i, size: 18, color: t.colorScheme.primary),
             const SizedBox(width: 8),
             Expanded(child: Text(texto, style: t.textTheme.bodySmall)),
@@ -208,59 +321,12 @@ class _Consejos extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Para que se parezca más a ti', style: t.textTheme.titleSmall),
-          consejo(Icons.accessibility_new, 'Foto de cuerpo de la cabeza a los pies'),
-          consejo(Icons.wb_sunny_outlined, 'Luz de día y fondo liso'),
-          consejo(Icons.face_outlined, 'Cara visible y de frente'),
+          Text('Para que salga mejor', style: t.textTheme.titleSmall),
+          consejo(Icons.accessibility_new, 'Foto de cuerpo de la cabeza a los pies, de frente y con luz de día'),
           consejo(Icons.checkroom, 'Prendas fotografiadas solas y con el fondo quitado'),
+          consejo(Icons.refresh, 'Si cambia tu cara o falta una prenda, respóndele: «mantén mi cara igual y agrega …»'),
+          consejo(Icons.privacy_tip_outlined, 'Tus fotos van al servicio que elijas y se rigen por sus condiciones'),
         ]),
-      ),
-    );
-  }
-}
-
-class _AvisoPrivacidad extends StatelessWidget {
-  const _AvisoPrivacidad({required this.aceptando, required this.alAceptar});
-  final bool aceptando;
-  final VoidCallback alAceptar;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    Widget punto(IconData i, String texto) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(i, size: 20, color: t.colorScheme.primary),
-            const SizedBox(width: 10),
-            Expanded(child: Text(texto)),
-          ]),
-        );
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Antes de generar tu imagen', style: t.textTheme.titleLarge),
-                const SizedBox(height: 16),
-                punto(Icons.cloud_upload_outlined,
-                    'Tu foto de cuerpo completo y las fotos de las prendas se envían a Hugging Face, un servicio externo y gratuito de IA, sólo para generar la imagen.'),
-                punto(Icons.lock_outline, 'El resultado se guarda únicamente en tu armario privado; nadie más lo ve.'),
-                punto(Icons.delete_outline, 'Se borra cuando eliminas el conjunto o descartas la propuesta.'),
-                punto(Icons.info_outline, 'Es una simulación hecha por IA: puede cambiar detalles de tu cara o de las prendas.'),
-                const SizedBox(height: 8),
-                FilledButton.icon(
-                  onPressed: aceptando ? null : alAceptar,
-                  icon: aceptando ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
-                  label: const Text('Acepto, continuar'),
-                ),
-              ]),
-            ),
-          ),
-        ),
       ),
     );
   }

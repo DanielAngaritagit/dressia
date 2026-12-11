@@ -1,5 +1,6 @@
 import 'package:armario/modelos.dart';
 import 'package:armario/servicios/imagenes.dart';
+import 'package:armario/servicios/instruccion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,5 +46,18 @@ void main() {
     // Azul marino aproximado → azul medido; blanco → blanco medido; rojo lejano y poco presente → se conserva.
     expect(Imagenes.ajustarColores(['#000080', '#FFFFFF', '#FF0000'], medidos), ['#1F2A44', '#F2F2F2', '#FF0000']);
     expect(Imagenes.ajustarColores(['#000080'], []), ['#000080']);
+  });
+
+  test('instrucción para Gemini/ChatGPT: incluye todas las prendas, de arriba abajo, numeradas con su foto', () {
+    final t = instruccionImagen([
+      Prenda(categoria: Categoria.calzado, foto: 'c.jpg', nombre: 'Tenis negros', colores: ['negro', 'rojo']),
+      Prenda(categoria: Categoria.superior, foto: 's.jpg', nombre: 'Camisa oliva', material: 'algodon', ajuste: 'regular'),
+      Prenda(categoria: Categoria.inferior, foto: 'i.jpg', nombre: 'Chino beige'),
+    ]);
+    expect(t, contains('Te adjunto 4 fotos'));
+    expect(t, contains('TODAS estas 3 prendas'));
+    expect(t, contains('1. Camisa oliva (parte de arriba; algodón; ajuste regular) → foto 2'));
+    expect(t, contains('2. Chino beige (parte de abajo) → foto 3'));
+    expect(t, contains('3. Tenis negros (calzado, en ambos pies; color negro, rojo) → foto 4'));
   });
 }

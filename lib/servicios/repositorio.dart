@@ -49,10 +49,6 @@ class Repositorio {
     if (c.pruebaFoto != null) await _db.storage.from(_bucket).remove([c.pruebaFoto!]);
   }
 
-  /// Registra que el usuario aceptó enviar su foto a Hugging Face para generar imágenes.
-  Future<void> aceptarImagen() =>
-      _db.from('perfiles').update({'acepta_imagen': DateTime.now().toUtc().toIso8601String()}).eq('id', uid);
-
   /// Anota si una propuesta del asesor te gustó o no (el asesor evita repetir lo descartado).
   Future<void> valorar(List<String> prendas, {required bool gusta, String? ocasion}) =>
       _db.from('valoraciones').insert({'prendas': prendas, 'gusta': gusta, 'ocasion': ocasion});
@@ -86,6 +82,9 @@ class Repositorio {
         );
     return ruta;
   }
+
+  /// Bytes de una foto privada (para compartirla).
+  Future<Uint8List> bajarFoto(String ruta) => _db.storage.from(_bucket).download(ruta);
 
   Future<void> borrarFoto(String ruta) => _db.storage.from(_bucket).remove([ruta]);
 

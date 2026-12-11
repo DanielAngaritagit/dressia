@@ -277,7 +277,7 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
     );
   }
 
-  /// Imagen realista del usuario con la propuesta puesta (antes de decidir si la guarda).
+  /// Fotos + instrucción para pedir la imagen a otra IA; si el usuario sube el resultado, queda en la propuesta.
   Future<void> _verme(Conjunto c) async {
     final ruta = await abrirVerme(context, c);
     if (ruta != null && mounted) setState(() => c.pruebaFoto = ruta);

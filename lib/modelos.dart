@@ -161,7 +161,7 @@ class Conjunto {
 }
 
 class Perfil {
-  Perfil({required this.id, this.nombre, this.alturaCm, this.pesoKg, this.edad, this.genero, this.estilos = const [], this.fotoCuerpo, this.analisis, this.ciudad, this.aceptaImagen});
+  Perfil({required this.id, this.nombre, this.alturaCm, this.pesoKg, this.edad, this.genero, this.estilos = const [], this.fotoCuerpo, this.analisis, this.ciudad});
 
   final String id;
   String? nombre;
@@ -173,7 +173,6 @@ class Perfil {
   String? fotoCuerpo;
   Map<String, dynamic>? analisis;
   String? ciudad; // para el clima real del día
-  DateTime? aceptaImagen; // aceptó enviar su foto a Hugging Face para «Verme con este conjunto»
 
   bool get completo => alturaCm != null && pesoKg != null;
 
@@ -188,7 +187,6 @@ class Perfil {
         fotoCuerpo: m['foto_cuerpo'] as String?,
         analisis: m['analisis'] as Map<String, dynamic>?,
         ciudad: m['ciudad'] as String?,
-        aceptaImagen: DateTime.tryParse(m['acepta_imagen']?.toString() ?? ''),
       );
 
   Map<String, dynamic> aMapa() => {

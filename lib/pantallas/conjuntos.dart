@@ -19,7 +19,7 @@ class PantallaConjuntos extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.person_outline),
           title: Text(c.pruebaFoto == null ? 'Verme con este conjunto' : 'Ver mi imagen con este conjunto'),
-          subtitle: const Text('Imagen realista tuya con todas las prendas'),
+          subtitle: const Text('Pídesela a Gemini o ChatGPT con tus fotos'),
           onTap: () => Navigator.pop(context, 'verme'),
         ),
         ListTile(leading: const Icon(Icons.today_outlined), title: const Text('Lo usé hoy'), onTap: () => Navigator.pop(context, 'usar')),
