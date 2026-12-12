@@ -16,8 +16,18 @@ Future<Uint8List?> quitarFondo(Uint8List bytes) async {
   );
   try {
     await archivo.writeAsBytes(bytes);
-    final resultado = await segmentador.processImage(InputImage.fromFilePath(archivo.path));
-    return resultado.foregroundBitmap; // PNG con transparencia
+    // Si Google Play aún está descargando el modelo, ML Kit falla con «waiting … to be downloaded»:
+    // se espera y se reintenta un par de veces antes de rendirse.
+    for (var intento = 0; ; intento++) {
+      try {
+        final resultado = await segmentador.processImage(InputImage.fromFilePath(archivo.path));
+        return resultado.foregroundBitmap; // PNG con transparencia
+      } catch (e) {
+        final descargando = e.toString().toLowerCase().contains('download');
+        if (!descargando || intento >= 4) rethrow;
+        await Future<void>.delayed(const Duration(seconds: 4));
+      }
+    }
   } catch (_) {
     return null;
   } finally {

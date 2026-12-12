@@ -26,6 +26,9 @@ class Repositorio {
 
   Future<void> actualizarPrenda(Prenda p) => _db.from('prendas').update(p.aMapa()).eq('id', p.id!);
 
+  /// Guarda sólo la foto sin fondo de una prenda ya creada.
+  Future<void> guardarRecorte(Prenda p) => _db.from('prendas').update({'foto_recorte': p.fotoRecorte}).eq('id', p.id!);
+
   /// Guarda sólo la lista de fotos extra (se sube/borra al momento, sin esperar «Guardar cambios»).
   Future<void> guardarFotosExtra(Prenda p) => _db.from('prendas').update({'fotos_extra': p.fotosExtra}).eq('id', p.id!);
 

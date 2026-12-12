@@ -276,7 +276,25 @@ class PantallaDetallePrenda extends StatefulWidget {
 }
 
 class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
-  bool _guardando = false, _subiendoExtra = false, _leyendo = false;
+  bool _guardando = false, _subiendoExtra = false, _leyendo = false, _recortando = false;
+
+  /// Para prendas guardadas con la foto completa (p. ej. si el celular no pudo quitar el fondo al subirla).
+  Future<void> _quitarFondo() async {
+    setState(() => _recortando = true);
+    try {
+      final ok = await recortarPrendaGuardada(widget.prenda);
+      if (!mounted) return;
+      avisar(
+        context,
+        ok ? 'Fondo quitado.' : 'No se pudo quitar el fondo de esta foto. Prueba con otra sobre un fondo liso y con buena luz.',
+        error: !ok,
+      );
+    } catch (_) {
+      if (mounted) avisar(context, 'No se pudo quitar el fondo. Revisa tu conexión.', error: true);
+    } finally {
+      if (mounted) setState(() => _recortando = false);
+    }
+  }
   int _versionFicha = 0; // cambia al aplicar una ficha nueva de la IA para redibujar el formulario
 
   /// Las fotos extra se guardan al momento (no esperan a «Guardar cambios»).
@@ -407,8 +425,31 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               AspectRatio(
                 aspectRatio: 1.2,
-                child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Hero(tag: 'prenda-${p.id}', child: FotoPrivada(p.fotoVisible)))),
+                child: Card(
+                  child: Stack(fit: StackFit.expand, children: [
+                    Padding(padding: const EdgeInsets.all(16), child: Hero(tag: 'prenda-${p.id}', child: FotoPrivada(p.fotoVisible))),
+                    if (_recortando)
+                      ColoredBox(
+                        color: Theme.of(context).colorScheme.surface.withValues(alpha: .7),
+                        child: const Center(
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            CircularProgressIndicator(),
+                            SizedBox(height: 12),
+                            Text('Quitando el fondo…'),
+                          ]),
+                        ),
+                      ),
+                  ]),
+                ),
               ),
+              if (p.fotoRecorte == null) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _recortando ? null : _quitarFondo,
+                  icon: const Icon(Icons.auto_fix_high),
+                  label: const Text('Quitar el fondo'),
+                ),
+              ],
               const SizedBox(height: 8),
               Text('Usada ${p.vecesUsada} ${p.vecesUsada == 1 ? 'vez' : 'veces'}', textAlign: TextAlign.center),
               const SizedBox(height: 12),
