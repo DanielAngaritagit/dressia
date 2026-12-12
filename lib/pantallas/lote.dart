@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../modelos.dart';
 import '../servicios/alta_prenda.dart';
+import '../servicios/recorte.dart';
 import '../servicios/imagenes.dart';
 import '../widgets/comunes.dart';
 import 'prenda.dart';
@@ -359,7 +360,7 @@ class _PantallaRevisar extends StatelessWidget {
               if (item.recorte == null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Text('No se pudo quitar el fondo: se guardará la foto completa.',
+                  child: Text('${motivoFalloRecorte ?? 'No se pudo quitar el fondo.'} Se guardará la foto completa.',
                       style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
                 ),
               const SizedBox(height: 8),

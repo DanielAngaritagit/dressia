@@ -13,6 +13,12 @@ import 'recorte_stub.dart'
 /// Devuelve un PNG con transparencia, o null si no se pudo (se usa entonces la foto original).
 Future<Uint8List?> quitarFondo(Uint8List bytes) => impl.quitarFondo(bytes);
 
+/// Deja listo el modelo (en Android lo descarga Google Play la primera vez). false si no se pudo.
+Future<bool> prepararRecorte() => impl.preparar();
+
+/// Motivo legible del último recorte fallido (o null).
+String? get motivoFalloRecorte => impl.motivoFallo;
+
 /// Quita el fondo de una prenda YA guardada (se guardó con la foto completa) y guarda el recorte.
 /// Devuelve false si el modelo no logró separar la prenda del fondo; lanza si falla la conexión.
 Future<bool> recortarPrendaGuardada(Prenda p) async {

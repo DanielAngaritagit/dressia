@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config.dart';
 import 'pantallas/sesion.dart';
 import 'servicios/recordatorio.dart';
+import 'servicios/recorte.dart';
 import 'tema.dart';
 
 Future<void> main() async {
@@ -25,6 +26,8 @@ Future<void> main() async {
   }
   // Notificaciones locales del recordatorio diario (Android). Si falla, la app sigue normal.
   Recordatorio.iniciar().catchError((_) {});
+  // Android: que Google Play vaya bajando el modelo para quitar fondos desde ya (sólo la primera vez).
+  prepararRecorte().ignore();
   runApp(const AppArmario());
 }
 

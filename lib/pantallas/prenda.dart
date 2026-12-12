@@ -217,7 +217,7 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
                   if (_recorte == null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: Text('No se pudo quitar el fondo: se guardará la foto completa.', style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
+                      child: Text('${motivoFalloRecorte ?? 'No se pudo quitar el fondo.'} Se guardará la foto completa.', style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
                     ),
                   TiraFotosExtra(fotos: _extras, alAgregar: _agregarExtra, alQuitar: _quitarExtra, ocupado: _guardando),
                   if (_extras.isNotEmpty)

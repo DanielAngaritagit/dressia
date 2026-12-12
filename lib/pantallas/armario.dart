@@ -30,6 +30,7 @@ class _PantallaArmarioState extends State<PantallaArmario> {
   bool _soloFavoritas = false, _buscando = false;
   String _busqueda = '';
   int? _recortando; // cuántas faltan mientras se quita el fondo a todas
+  bool _preparandoModelo = false; // la primera vez, Google Play descarga el modelo
   final _campoBusqueda = TextEditingController();
 
   @override
@@ -41,7 +42,18 @@ class _PantallaArmarioState extends State<PantallaArmario> {
   /// Quita el fondo, una por una, a las prendas que se guardaron con la foto completa.
   Future<void> _recortarTodas(List<Prenda> pendientes) async {
     var listas = 0, fallidas = 0;
-    setState(() => _recortando = pendientes.length);
+    setState(() {
+      _recortando = pendientes.length;
+      _preparandoModelo = true;
+    });
+    final listo = await prepararRecorte();
+    if (!mounted) return;
+    setState(() => _preparandoModelo = false);
+    if (!listo) {
+      setState(() => _recortando = null);
+      avisar(context, motivoFalloRecorte ?? 'No se pudo preparar el modelo para quitar fondos.', error: true);
+      return;
+    }
     for (final p in pendientes) {
       try {
         if (await recortarPrendaGuardada(p)) {
@@ -60,7 +72,9 @@ class _PantallaArmarioState extends State<PantallaArmario> {
       context,
       fallidas == 0
           ? 'Listo: se quitó el fondo a $listas ${listas == 1 ? 'prenda' : 'prendas'}.'
-          : 'Se quitó el fondo a $listas; en $fallidas no se pudo (mejor una foto nueva sobre fondo liso).',
+          : listas == 0
+              ? (motivoFalloRecorte ?? 'No se pudo quitar el fondo.')
+              : 'Se quitó el fondo a $listas; en $fallidas no se pudo (mejor una foto nueva sobre fondo liso).',
       error: fallidas > 0 && listas == 0,
     );
   }
@@ -229,7 +243,9 @@ class _PantallaArmarioState extends State<PantallaArmario> {
                   bloque(
                     _Aviso(
                       icono: Icons.auto_fix_high_outlined,
-                      texto: _recortando != null
+                      texto: _preparandoModelo
+                          ? 'Descargando el modelo para quitar fondos (sólo la primera vez)…'
+                          : _recortando != null
                           ? 'Quitando el fondo… faltan $_recortando'
                           : '${sinFondo.length} ${sinFondo.length == 1 ? 'prenda tiene' : 'prendas tienen'} el fondo de la foto',
                       accion: _recortando != null
