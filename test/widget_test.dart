@@ -156,4 +156,33 @@ void main() {
     expect(v.aMapa()['opciones'], hasLength(2));
     expect(Votacion.desdeMapa({...v.aMapa(), 'elegida': 1}).cerrada, isTrue);
   });
+
+  test('maleta: lee el plan del servidor y cuenta lo empacado', () {
+    final m = Maleta.desdeMapa({
+      'id': 'm1',
+      'destino': 'Cartagena',
+      'desde': '2026-12-20',
+      'hasta': '2026-12-23',
+      'equipaje': 'mochila',
+      'marcadas': ['a', 'extra:Pijama', 'zz'],
+      'plan': {
+        'lugar': 'Cartagena de Indias, Colombia',
+        'clima': [
+          {'fecha': '2026-12-20', 'tmin': 26, 'tmax': 32, 'lluvia': '20 %', 'estimado': false},
+        ],
+        'llevar': ['a', 'b'],
+        'dias': [
+          {'fecha': '2026-12-20', 'plan': 'Viaje', 'prendas': ['a', 'b'], 'nota': ''},
+        ],
+        'extras': ['Pijama', 'Bloqueador'],
+      },
+    });
+    expect(m.noches, 3);
+    expect(m.lugar, startsWith('Cartagena de Indias'));
+    expect(m.totalPorEmpacar, 4);
+    expect(m.empacadas, 2); // 'zz' ya no está en la lista: no cuenta
+    expect(m.clima.single.tmax, 32);
+    expect(m.dias.single.prendas, ['a', 'b']);
+    expect(m.faltan, isEmpty);
+  });
 }

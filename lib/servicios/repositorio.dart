@@ -239,6 +239,18 @@ class Repositorio {
 
   Future<void> eliminarVotacion(Votacion v) => _hecho('votaciones', _db.from('votaciones').delete().eq('id', v.id!));
 
+  // ---------------------------------------------------------------- Maleta inteligente
+  Future<List<Maleta>> leerMaletas() async =>
+      (await _db.from('maletas').select().eq('usuario', uid).order('desde', ascending: false).limit(50)).map(Maleta.desdeMapa).toList();
+
+  /// Guarda lo que ya está empacado (se llama al marcar/desmarcar).
+  Future<void> guardarMarcadas(Maleta m) => _db.from('maletas').update({'marcadas': m.marcadas.toList()}).eq('id', m.id);
+
+  Future<void> eliminarMaleta(Maleta m) => _hecho('maletas', _db.from('maletas').delete().eq('id', m.id));
+
+  /// Avisa a la lista de viajes que hay uno nuevo (lo creó el servidor).
+  void maletaNueva() => _cambios.add('maletas');
+
   // ---------------------------------------------------------------- Perfil
   Stream<Perfil?> perfil() => _db
       .from('perfiles')

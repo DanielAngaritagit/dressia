@@ -349,3 +349,77 @@ class Voto {
         creado: DateTime.tryParse(m['creado'] as String? ?? '')?.toLocal() ?? DateTime.now(),
       );
 }
+
+/// Maleta inteligente: el plan de un viaje (lo arma la IA) y lo que ya empacaste.
+class Maleta {
+  Maleta({
+    required this.id,
+    required this.destino,
+    required this.desde,
+    required this.hasta,
+    this.planes = const [],
+    this.equipaje = 'cabina',
+    required this.lugar,
+    this.clima = const [],
+    this.resumen = '',
+    this.llevar = const [],
+    this.dias = const [],
+    this.extras = const [],
+    this.faltan = const [],
+    this.consejos = const [],
+    Set<String>? marcadas,
+  }) : marcadas = marcadas ?? {};
+
+  static const equipajes = {'mochila': 'Mochila', 'cabina': 'De cabina', 'grande': 'Maleta grande'};
+
+  final String id, destino, lugar, equipaje, resumen;
+  final DateTime desde, hasta;
+  final List<String> planes, llevar, extras, faltan, consejos;
+  final List<({DateTime fecha, int tmin, int tmax, String lluvia, bool estimado})> clima;
+  final List<({DateTime fecha, String plan, List<String> prendas, String nota})> dias;
+  final Set<String> marcadas; // ids de prenda o 'extra:<texto>'
+
+  int get noches => hasta.difference(desde).inDays;
+  int get totalPorEmpacar => llevar.length + extras.length;
+  int get empacadas => llevar.where(marcadas.contains).length + extras.where((e) => marcadas.contains('extra:$e')).length;
+  bool get termino => soloFecha(DateTime.now()).isAfter(hasta);
+
+  factory Maleta.desdeMapa(Map<String, dynamic> m) {
+    final p = Map<String, dynamic>.from(m['plan'] as Map? ?? const {});
+    DateTime fecha(Object? v) => DateTime.tryParse(v?.toString() ?? '') ?? DateTime.now();
+    return Maleta(
+      id: m['id'] as String,
+      destino: m['destino'] as String? ?? '',
+      desde: fecha(m['desde']),
+      hasta: fecha(m['hasta']),
+      planes: _lista(m['planes']),
+      equipaje: m['equipaje'] as String? ?? 'cabina',
+      lugar: p['lugar']?.toString() ?? m['destino'] as String? ?? '',
+      clima: [
+        for (final c in (p['clima'] as List? ?? const []))
+          (
+            fecha: fecha((c as Map)['fecha']),
+            tmin: (c['tmin'] as num?)?.toInt() ?? 0,
+            tmax: (c['tmax'] as num?)?.toInt() ?? 0,
+            lluvia: c['lluvia']?.toString() ?? '',
+            estimado: c['estimado'] == true,
+          ),
+      ],
+      resumen: p['resumen']?.toString() ?? '',
+      llevar: _lista(p['llevar']),
+      dias: [
+        for (final d in (p['dias'] as List? ?? const []))
+          (
+            fecha: fecha((d as Map)['fecha']),
+            plan: d['plan']?.toString() ?? '',
+            prendas: _lista(d['prendas']),
+            nota: d['nota']?.toString() ?? '',
+          ),
+      ],
+      extras: _lista(p['extras']),
+      faltan: _lista(p['faltan']),
+      consejos: _lista(p['consejos']),
+      marcadas: _lista(m['marcadas']).toSet(),
+    );
+  }
+}

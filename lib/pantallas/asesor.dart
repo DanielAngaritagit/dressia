@@ -11,6 +11,7 @@ import '../widgets/comunes.dart';
 import '../widgets/verme.dart';
 import 'cual_me_pongo.dart';
 import 'lo_que_falta.dart';
+import 'maleta.dart';
 import 'me_sirve.dart';
 
 const _ocasiones = ['Día a día', 'Trabajo', 'Universidad', 'Cita', 'Fiesta', 'Evento formal', 'Deporte', 'Viaje', 'Playa'];
@@ -192,6 +193,15 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
           onPressed: () => abrirVotaciones(context),
           icon: const Icon(Icons.how_to_vote_outlined),
           label: const Text('¿Cuál me pongo? (votan tus amigos)'),
+        ),
+      ),
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () => abrirMaletas(context),
+          icon: const Icon(Icons.luggage_outlined),
+          label: const Text('Maleta inteligente (viajes)'),
         ),
       ),
       if (datos.perfil?.analisis == null)

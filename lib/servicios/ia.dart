@@ -50,6 +50,24 @@ class ServicioIA {
   /// (la pantalla lo guarda en el dispositivo para no repetir la consulta).
   Future<Map<String, dynamic>> loQueFalta() => _llamar('lo-que-falta', {});
 
+  /// Maleta inteligente: la IA arma la maleta y los looks por día; el servidor la guarda y la devuelve.
+  Future<Maleta> maleta({
+    required String destino,
+    required DateTime desde,
+    required DateTime hasta,
+    required List<String> planes,
+    required String equipaje,
+    String? notas,
+  }) async =>
+      Maleta.desdeMapa(await _llamar('maleta', {
+        'destino': destino,
+        'desde': fechaIso(desde),
+        'hasta': fechaIso(hasta),
+        'planes': planes,
+        'equipaje': equipaje,
+        if (notas != null && notas.trim().isNotEmpty) 'notas': notas.trim(),
+      }));
+
   /// Análisis de estilo personal; la foto es opcional.
   Future<Map<String, dynamic>> analizarPerfil(Uint8List? jpegCuerpo) => _llamar('analizar-perfil', {
         if (jpegCuerpo != null) 'imagen': 'data:image/jpeg;base64,${base64Encode(jpegCuerpo)}',

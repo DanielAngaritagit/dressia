@@ -6,6 +6,7 @@ export interface Prenda {
   id: string; categoria: string; subcategoria: string | null; nombre: string | null; colores: string[];
   patron: string | null; estilos: string[]; formalidad: number | null; temporadas: string[];
   material: string | null; ajuste: string | null; veces_usada: number; favorita: boolean;
+  estado?: string; // disponible | cesto | prestada
 }
 
 export interface Clima { lugar: string; tmin: number; tmax: number; lluvia: number; categoria: string; texto: string }
@@ -46,6 +47,65 @@ export async function climaDe(ciudad: string | null | undefined): Promise<Clima 
   }
 }
 
+export interface DiaClima { fecha: string; tmin: number; tmax: number; lluvia: string; estimado: boolean }
+
+const sumarDias = (iso: string, n: number) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const haceUnAno = (iso: string) => {
+  const [a, m, d] = iso.split("-");
+  return `${Number(a) - 1}-${m}-${m === "02" && d === "29" ? "28" : d}`;
+};
+
+/** Clima día por día de un viaje (Open-Meteo, gratis): pronóstico real para los próximos 16 días y,
+ *  más allá, lo que hizo en esas mismas fechas el año pasado (marcado como estimado). */
+export async function climaViaje(destino: string, desde: string, hasta: string): Promise<{ lugar: string; dias: DiaClima[] } | null> {
+  const conTiempo = (url: string) => fetch(url, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const geo = await conTiempo(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&name=${encodeURIComponent(destino.trim())}`);
+  const sitio = geo?.results?.[0];
+  if (!sitio) return null;
+  const lugar = [sitio.name, sitio.admin1 !== sitio.name ? sitio.admin1 : null, sitio.country].filter(Boolean).join(", ");
+  const coords = `latitude=${sitio.latitude}&longitude=${sitio.longitude}&timezone=auto`;
+  const hoy = new Date().toISOString().slice(0, 10);
+  const finPronostico = sumarDias(hoy, 15);
+  const porFecha = new Map<string, DiaClima>();
+
+  // Tramo con pronóstico real (los días que vengan vacíos se completan abajo)
+  const pIni = desde > hoy ? desde : hoy, pFin = hasta < finPronostico ? hasta : finPronostico;
+  if (pIni <= pFin) {
+    const r = await conTiempo(`https://api.open-meteo.com/v1/forecast?${coords}&start_date=${pIni}&end_date=${pFin}` +
+      "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max");
+    const d = r?.daily;
+    d?.time?.forEach((f: string, i: number) => {
+      if (d.temperature_2m_max[i] == null || d.temperature_2m_min[i] == null) return;
+      porFecha.set(f, {
+        fecha: f, tmin: Math.round(d.temperature_2m_min[i]), tmax: Math.round(d.temperature_2m_max[i]),
+        lluvia: `${Math.round(d.precipitation_probability_max?.[i] ?? 0)} %`, estimado: false,
+      });
+    });
+  }
+  // Días sin pronóstico: mismas fechas del año pasado
+  const todas: string[] = [];
+  for (let f = desde; f <= hasta; f = sumarDias(f, 1)) todas.push(f);
+  const faltan = todas.filter((f) => !porFecha.has(f));
+  if (faltan.length) {
+    const aIni = faltan[0], aFin = faltan[faltan.length - 1];
+    const r = await conTiempo(`https://archive-api.open-meteo.com/v1/archive?${coords}&start_date=${haceUnAno(aIni)}` +
+      `&end_date=${haceUnAno(aFin)}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum`);
+    const d = r?.daily;
+    const pasado = new Map<string, number>((d?.time ?? []).map((f: string, i: number) => [f, i]));
+    for (const fecha of faltan) {
+      const i = pasado.get(haceUnAno(fecha));
+      if (i === undefined || d.temperature_2m_max[i] == null) continue;
+      const mm = Math.round((d.precipitation_sum?.[i] ?? 0) * 10) / 10;
+      porFecha.set(fecha, {
+        fecha, tmin: Math.round(d.temperature_2m_min[i]), tmax: Math.round(d.temperature_2m_max[i]),
+        lluvia: mm >= 1 ? `${mm} mm` : "seco", estimado: true,
+      });
+    }
+  }
+  const dias = todas.map((f) => porFecha.get(f)).filter((x): x is DiaClima => !!x);
+  return { lugar, dias };
+}
+
 /** Reúne todo lo que la IA necesita saber del usuario. */
 export async function contextoDe(
   supabase: SupabaseClient,
@@ -53,7 +113,7 @@ export async function contextoDe(
   opciones: { clima?: boolean; todas?: boolean } = {},
 ): Promise<Contexto> {
   let consultaPrendas = supabase.from("prendas")
-    .select("id, categoria, subcategoria, nombre, colores, patron, estilos, formalidad, temporadas, material, ajuste, veces_usada, favorita")
+    .select("id, categoria, subcategoria, nombre, colores, patron, estilos, formalidad, temporadas, material, ajuste, veces_usada, favorita, estado")
     .eq("usuario", uid);
   // Para sugerir sólo cuenta lo disponible (no lo que está en el cesto o prestado); `todas` = todo lo que posee.
   if (!opciones.todas) consultaPrendas = consultaPrendas.eq("estado", "disponible");
@@ -78,6 +138,7 @@ export async function contextoDe(
     c: codigo.get(p.id), cat: p.categoria, tipo: p.subcategoria, nombre: p.nombre, colores: p.colores,
     patron: p.patron, material: p.material, ajuste: p.ajuste, estilos: p.estilos, formalidad: p.formalidad,
     clima: p.temporadas, usos: p.veces_usada, favorita: p.favorita || undefined,
+    estado: p.estado && p.estado !== "disponible" ? p.estado : undefined,
   }));
 
   const aCodigos = (filas: { prendas: string[] }[] | null) =>
