@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2A1640">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Ayuda a tu amigo a elegir qué ponerse.">
+  <title>¿Cuál me pongo? · DRESSIA</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <style>
+    /* Paleta de DRESSIA: ciruela (primario) + durazno (acento complementario). Contrastes AA. */
+    :root {
+      --ciruela: #6B3FA0; --ciruela-osc: #2A1640; --ciruela-clara: #EFE6F8;
+      --durazno: #FFB68F; --durazno-texto: #8A3E16;
+      --fondo: #FBF8FD; --tarjeta: #FFFFFF; --texto: #1E1526; --suave: #5E5468; --borde: #DCD2E6;
+      --ok: #1F6B3A; --error: #A3221B;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ciruela: #D3B8FF; --ciruela-clara: #3A2758; --fondo: #17111D; --tarjeta: #221A2B;
+        --texto: #F1EAF7; --suave: #C4B8D0; --borde: #4A3D57; --durazno-texto: #FFB68F; --ok: #8FD9A8; --error: #FFB4AB;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.45;
+      background: var(--fondo); color: var(--texto); min-height: 100vh;
+    }
+    header {
+      background: var(--ciruela-osc); color: #fff; padding: 1.25rem 1rem 1.5rem;
+      padding-top: max(1.25rem, env(safe-area-inset-top));
+    }
+    .marca { font-weight: 800; letter-spacing: .12em; font-size: .8rem; opacity: .85; display: flex; align-items: center; gap: .4rem; }
+    .marca span { color: var(--durazno); }
+    .ancho { max-width: 60rem; margin: 0 auto; }
+    h1 { font-size: clamp(1.4rem, 4.5vw, 2rem); margin: .5rem 0 .25rem; line-height: 1.2; overflow-wrap: anywhere; }
+    .sub { margin: 0; color: #E4D9F0; font-size: .95rem; }
+    main { padding: 1rem; padding-bottom: 7rem; }
+    .opciones { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); margin-top: .5rem; }
+    .opcion {
+      position: relative; background: var(--tarjeta); border: 2px solid var(--borde); border-radius: 1.1rem;
+      overflow: hidden; cursor: pointer; display: flex; flex-direction: column;
+      transition: border-color .15s, box-shadow .15s, transform .15s;
+    }
+    .opcion:hover { border-color: var(--ciruela); }
+    .opcion:has(input:focus-visible) { outline: 3px solid var(--ciruela); outline-offset: 2px; }
+    .opcion:has(input:checked) { border-color: var(--ciruela); box-shadow: 0 0 0 3px var(--ciruela-clara); transform: translateY(-2px); }
+    .opcion input { position: absolute; opacity: 0; pointer-events: none; }
+    .collage {
+      display: grid; gap: .35rem; padding: .6rem; aspect-ratio: 1; background: var(--ciruela-clara);
+    }
+    .collage.c1 { grid-template-columns: 1fr; } .collage.c2 { grid-template-columns: 1fr 1fr; } .collage.c3 { grid-template-columns: repeat(3, 1fr); }
+    .collage figure { margin: 0; background: #fff; border-radius: .7rem; display: grid; place-items: center; overflow: hidden; min-height: 0; }
+    .collage img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .pie { padding: .75rem .9rem .9rem; display: flex; flex-direction: column; gap: .35rem; }
+    .nombre { font-weight: 700; display: flex; align-items: center; gap: .5rem; }
+    .letra {
+      flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center;
+      background: var(--ciruela-clara); color: var(--ciruela); font-size: .85rem; font-weight: 800;
+    }
+    .opcion:has(input:checked) .letra { background: var(--ciruela); color: var(--tarjeta); }
+    .prendas { color: var(--suave); font-size: .85rem; margin: 0; }
+    .barra { height: .55rem; border-radius: 1rem; background: var(--ciruela-clara); overflow: hidden; }
+    .barra i { display: block; height: 100%; background: var(--ciruela); border-radius: 1rem; transition: width .6s ease; }
+    .cifra { font-size: .85rem; color: var(--suave); display: flex; justify-content: space-between; }
+    .insignia {
+      position: absolute; top: .6rem; left: .6rem; background: var(--durazno); color: #3B1605; font-weight: 800;
+      font-size: .75rem; padding: .2rem .6rem; border-radius: 1rem;
+    }
+    .tuya { right: .6rem; left: auto; background: var(--ciruela); color: #fff; }
+    .panel {
+      background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 1.1rem; padding: 1rem; margin-top: 1rem;
+      display: grid; gap: .75rem;
+    }
+    label.campo { display: grid; gap: .3rem; font-weight: 600; font-size: .9rem; }
+    input[type=text], textarea {
+      font: inherit; color: var(--texto); background: var(--fondo); border: 1px solid var(--borde); border-radius: .8rem;
+      padding: .7rem .8rem; width: 100%;
+    }
+    textarea { resize: vertical; min-height: 3.2rem; }
+    input[type=text]:focus, textarea:focus { outline: 2px solid var(--ciruela); border-color: transparent; }
+    .barra-fija {
+      position: fixed; left: 0; right: 0; bottom: 0; padding: .75rem 1rem; padding-bottom: max(.75rem, env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--fondo) 92%, transparent); backdrop-filter: blur(8px); border-top: 1px solid var(--borde);
+    }
+    button {
+      font: inherit; font-weight: 700; border: 0; border-radius: .9rem; min-height: 3.2rem; padding: 0 1.25rem; cursor: pointer; width: 100%;
+      background: var(--ciruela); color: var(--tarjeta);
+    }
+    @media (prefers-color-scheme: dark) { button { color: #2A1640; } }
+    button:hover:not(:disabled) { filter: brightness(1.08); }
+    button:focus-visible { outline: 3px solid var(--durazno); outline-offset: 2px; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button.secundario { background: transparent; color: var(--ciruela); border: 2px solid var(--ciruela); }
+    .aviso { border-radius: .9rem; padding: .8rem 1rem; font-weight: 600; }
+    .aviso.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+    .aviso.error { background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); }
+    .centro { text-align: center; padding: 3rem 1rem; color: var(--suave); }
+    .giro { width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 4px solid var(--ciruela-clara); border-top-color: var(--ciruela); margin: 0 auto 1rem; animation: g 1s linear infinite; }
+    @keyframes g { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 3s !important; } }
+    .oculto { display: none !important; }
+    footer { text-align: center; color: var(--suave); font-size: .8rem; padding: 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="ancho">
+      <div class="marca" aria-hidden="true">DRESS<span>IA</span></div>
+      <h1 id="pregunta">¿Cuál me pongo?</h1>
+      <p class="sub" id="sub">Cargando…</p>
+    </div>
+  </header>
+
+  <main class="ancho">
+    <div id="cargando" class="centro" role="status"><div class="giro"></div>Cargando las opciones…</div>
+    <div id="fallo" class="centro oculto" role="alert"></div>
+
+    <form id="formulario" class="oculto" novalidate>
+      <fieldset style="border:0;padding:0;margin:0">
+        <legend id="instruccion" style="font-weight:600;color:var(--suave);padding:0">Toca el look que más te guste:</legend>
+        <div class="opciones" id="opciones"></div>
+      </fieldset>
+
+      <div class="panel" id="datos">
+        <label class="campo">Tu nombre (para que sepa quién votó)
+          <input type="text" id="nombre" maxlength="40" autocomplete="given-name" placeholder="Ej.: Laura">
+        </label>
+        <label class="campo">¿Algún consejo? (opcional)
+          <textarea id="comentario" maxlength="140" placeholder="Ej.: con los tenis blancos se ve mejor"></textarea>
+        </label>
+      </div>
+      <div id="mensaje" class="aviso oculto" role="status" style="margin-top:1rem"></div>
+
+      <div class="barra-fija">
+        <div class="ancho" style="display:flex;gap:.6rem">
+          <button type="submit" id="enviar" disabled>Elige una opción</button>
+        </div>
+      </div>
+    </form>
+  </main>
+  <footer>Hecho con DRESSIA · tu voto es anónimo salvo el nombre que escribas</footer>
+
+  <script>
+  (() => {
+    'use strict';
+    const FUNCION = 'https://owonuhnmvjhyxhacltzb.supabase.co/functions/v1/votar';
+    const $ = (id) => document.getElementById(id);
+    const id = new URLSearchParams(location.search).get('id') || '';
+
+    // Identificador aleatorio de este navegador: permite cambiar el voto sin pedir cuenta.
+    let votante = localStorage.getItem('dressia_votante');
+    if (!votante) {
+      votante = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+      localStorage.setItem('dressia_votante', votante);
+    }
+    $('nombre').value = localStorage.getItem('dressia_nombre') || '';
+
+    let estado = null;
+    let cambiando = false; // ya votó y quiere elegir otra
+
+    async function llamar(cuerpo) {
+      const r = await fetch(FUNCION, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, votante, ...cuerpo }) });
+      const datos = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(datos.error || 'No se pudo conectar. Revisa tu internet.');
+      return datos;
+    }
+
+    function tiempoRestante(iso) {
+      const min = Math.round((new Date(iso) - Date.now()) / 60000);
+      if (min < 60) return `cierra en ${Math.max(min, 1)} min`;
+      const h = Math.round(min / 60);
+      return h < 48 ? `cierra en ${h} h` : `cierra en ${Math.round(h / 24)} días`;
+    }
+
+    function el(tag, props = {}, hijos = []) {
+      const e = document.createElement(tag);
+      Object.assign(e, props);
+      for (const h of [].concat(hijos)) if (h) e.append(h);
+      return e;
+    }
+
+    function pintar() {
+      const d = estado;
+      $('pregunta').textContent = d.pregunta;
+      document.title = `${d.pregunta} · DRESSIA`;
+      const yaVoto = !!d.mi_voto;
+      const resultados = d.conteo && !cambiando;
+      $('sub').textContent = d.cerrada
+        ? `${d.de} ya cerró la votación · ${d.total} ${d.total === 1 ? 'voto' : 'votos'}`
+        : `${d.de} necesita tu ayuda · ${tiempoRestante(d.cierra)}`;
+      $('instruccion').textContent = d.cerrada ? 'Resultado:' : (resultados ? '¡Gracias! Así va la votación:' : 'Toca el look que más te guste:');
+
+      const max = d.conteo ? Math.max(...d.conteo) : 0;
+      const cont = $('opciones');
+      cont.replaceChildren();
+      d.opciones.forEach((o, i) => {
+        const n = o.prendas.length;
+        const collage = el('div', { className: 'collage ' + (n <= 1 ? 'c1' : n <= 4 ? 'c2' : 'c3') },
+          o.prendas.map((p) => el('figure', {}, p.url ? el('img', { src: p.url, alt: p.nombre, loading: 'lazy', decoding: 'async' }) : el('span', { textContent: p.nombre }))));
+        // Mientras se muestran resultados no se puede tocar: para cambiar el voto está el botón.
+        const radio = el('input', { type: 'radio', name: 'opcion', value: String(i), disabled: d.cerrada || resultados });
+        radio.checked = yaVoto && d.mi_voto.opcion === i;
+        radio.setAttribute('aria-label', `Opción ${String.fromCharCode(65 + i)}: ${o.nombre}`);
+        const pie = el('div', { className: 'pie' }, [
+          el('div', { className: 'nombre' }, [el('span', { className: 'letra', textContent: String.fromCharCode(65 + i) }), el('span', { textContent: o.nombre })]),
+          el('p', { className: 'prendas', textContent: o.prendas.map((p) => p.nombre).join(' · ') }),
+        ]);
+        if (resultados) {
+          const votos = d.conteo[i];
+          const pct = d.total ? Math.round((votos / d.total) * 100) : 0;
+          const barra = el('div', { className: 'barra' }, el('i'));
+          pie.append(barra, el('div', { className: 'cifra' }, [el('span', { textContent: `${votos} ${votos === 1 ? 'voto' : 'votos'}` }), el('strong', { textContent: `${pct}%` })]));
+          requestAnimationFrame(() => { barra.firstChild.style.width = pct + '%'; });
+        }
+        const tarjeta = el('label', { className: 'opcion' }, [radio, collage, pie]);
+        if (d.elegida === i) tarjeta.append(el('span', { className: 'insignia', textContent: 'Se puso esta' }));
+        else if (resultados && max > 0 && d.conteo[i] === max && d.elegida === null) tarjeta.append(el('span', { className: 'insignia', textContent: 'Va ganando' }));
+        if (yaVoto && d.mi_voto.opcion === i) tarjeta.append(el('span', { className: 'insignia tuya', textContent: 'Tu voto' }));
+        cont.append(tarjeta);
+      });
+
+      const mostrarDatos = !d.cerrada && (!yaVoto || cambiando);
+      $('datos').classList.toggle('oculto', !mostrarDatos);
+      if (yaVoto && !cambiando && d.mi_voto.comentario) $('comentario').value = d.mi_voto.comentario;
+      const boton = $('enviar');
+      boton.closest('.barra-fija').classList.toggle('oculto', d.cerrada);
+      if (yaVoto && !cambiando) {
+        boton.textContent = 'Cambiar mi voto';
+        boton.className = 'secundario';
+        boton.disabled = false;
+      } else {
+        boton.className = '';
+        actualizarBoton();
+      }
+      $('cargando').classList.add('oculto');
+      $('formulario').classList.remove('oculto');
+    }
+
+    function actualizarBoton() {
+      if (estado?.mi_voto && !cambiando) return;
+      const elegido = document.querySelector('input[name=opcion]:checked');
+      $('enviar').disabled = !elegido;
+      $('enviar').textContent = elegido ? `Votar por la ${String.fromCharCode(65 + Number(elegido.value))}` : 'Elige una opción';
+    }
+    $('opciones').addEventListener('change', actualizarBoton);
+
+    function avisar(texto, tipo) {
+      const m = $('mensaje');
+      m.textContent = texto;
+      m.className = 'aviso ' + tipo;
+      if (tipo === 'ok') setTimeout(() => m.classList.add('oculto'), 4000);
+    }
+
+    $('formulario').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (estado.mi_voto && !cambiando) { cambiando = true; pintar(); return; }
+      const elegido = document.querySelector('input[name=opcion]:checked');
+      if (!elegido) return;
+      const boton = $('enviar');
+      boton.disabled = true;
+      boton.textContent = 'Enviando…';
+      const nombre = $('nombre').value.trim();
+      localStorage.setItem('dressia_nombre', nombre);
+      try {
+        estado = await llamar({ accion: 'votar', opcion: Number(elegido.value), nombre, comentario: $('comentario').value.trim() });
+        cambiando = false;
+        pintar();
+        avisar('¡Voto enviado! Puedes cambiarlo mientras la votación siga abierta.', 'ok');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        avisar(err.message, 'error');
+        boton.disabled = false;
+        actualizarBoton();
+      }
+    });
+
+    async function cargar() {
+      if (!id) throw new Error('Este enlace está incompleto. Pídele a tu amigo que te lo envíe de nuevo.');
+      estado = await llamar({ accion: 'ver' });
+      pintar();
+    }
+    cargar().catch((err) => {
+      $('cargando').classList.add('oculto');
+      $('sub').textContent = '';
+      const f = $('fallo');
+      f.textContent = err.message;
+      f.classList.remove('oculto');
+    });
+  })();
+  </script>
+</body>
+</html>

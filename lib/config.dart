@@ -12,5 +12,8 @@ class Config {
   /// Único correo que puede usar la versión web (PC).
   static const correoDueno = String.fromEnvironment('CORREO_DUENO');
 
+  /// Dirección pública de la versión web: de aquí sale el enlace de «¿Cuál me pongo?».
+  static const urlWeb = String.fromEnvironment('URL_WEB', defaultValue: 'https://dress3d.onrender.com');
+
   static bool get completa => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 }

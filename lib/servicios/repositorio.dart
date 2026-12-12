@@ -167,6 +167,78 @@ class Repositorio {
         armario,
       );
 
+  // ---------------------------------------------------------------- ¿Cuál me pongo? (votaciones)
+  Future<({List<Votacion> votaciones, List<Voto> votos})> leerVotaciones() async {
+    final v = (await _db.from('votaciones').select().eq('usuario', uid).order('creado', ascending: false).limit(100))
+        .map(Votacion.desdeMapa)
+        .toList();
+    // RLS: sólo llegan los votos de MIS votaciones.
+    final votos = v.isEmpty
+        ? <Voto>[]
+        : (await _db.from('votos').select('votacion, opcion, nombre, comentario, creado').inFilter('votacion', [for (final x in v) x.id!]))
+            .map(Voto.desdeMapa)
+            .toList();
+    return (votaciones: v, votos: votos);
+  }
+
+  /// Votaciones y votos al día: se releen al llegar un voto (Realtime) o al cambiar algo desde la app.
+  Stream<({List<Votacion> votaciones, List<Voto> votos})> vigilarVotaciones() {
+    late final StreamController<({List<Votacion> votaciones, List<Voto> votos})> control;
+    RealtimeChannel? canal;
+    StreamSubscription<String>? local;
+    Timer? espera;
+    Future<void> releer() async {
+      try {
+        final datos = await leerVotaciones();
+        if (!control.isClosed) control.add(datos);
+      } catch (e) {
+        if (!control.isClosed) control.addError(e);
+      }
+    }
+
+    // Varios votos seguidos → una sola relectura.
+    void pronto() {
+      espera?.cancel();
+      espera = Timer(const Duration(milliseconds: 400), releer);
+    }
+
+    control = StreamController(
+      onListen: () {
+        releer();
+        local = cambios.where((t) => t == 'votaciones').listen((_) => pronto());
+        canal = _db
+            .channel('votos-$uid-${DateTime.now().microsecondsSinceEpoch}')
+            .onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'votos', callback: (_) => pronto())
+            .onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'votaciones', callback: (_) => pronto())
+            .subscribe();
+      },
+      onCancel: () async {
+        espera?.cancel();
+        await local?.cancel();
+        if (canal != null) await _db.removeChannel(canal!);
+      },
+    );
+    return control.stream;
+  }
+
+  /// Crea la votación y devuelve su id (va en el enlace que se comparte).
+  Future<String> crearVotacion(Votacion v) async {
+    final fila = await _db.from('votaciones').insert(v.aMapa()).select('id').single();
+    _cambios.add('votaciones');
+    return fila['id'] as String;
+  }
+
+  /// Cierra la votación: «elegida» es la opción que te pusiste (null = sólo cerrar).
+  Future<void> cerrarVotacion(Votacion v, {int? elegida}) => _hecho(
+        'votaciones',
+        _db.from('votaciones').update({
+          'elegida': elegida,
+          if (!v.cierra.isBefore(DateTime.now())) 'cierra': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', v.id!),
+      );
+
+  Future<void> eliminarVotacion(Votacion v) => _hecho('votaciones', _db.from('votaciones').delete().eq('id', v.id!));
+
   // ---------------------------------------------------------------- Perfil
   Stream<Perfil?> perfil() => _db
       .from('perfiles')

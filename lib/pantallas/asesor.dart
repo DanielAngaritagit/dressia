@@ -9,6 +9,7 @@ import '../servicios/ia.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
 import '../widgets/verme.dart';
+import 'cual_me_pongo.dart';
 import 'lo_que_falta.dart';
 import 'me_sirve.dart';
 
@@ -182,6 +183,15 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
           onPressed: () => abrirLoQueFalta(context),
           icon: const Icon(Icons.extension_outlined),
           label: const Text('¿Qué le falta a mi armario?'),
+        ),
+      ),
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () => abrirVotaciones(context),
+          icon: const Icon(Icons.how_to_vote_outlined),
+          label: const Text('¿Cuál me pongo? (votan tus amigos)'),
         ),
       ),
       if (datos.perfil?.analisis == null)

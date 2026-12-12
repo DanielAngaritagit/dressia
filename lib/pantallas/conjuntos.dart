@@ -5,6 +5,7 @@ import '../modelos.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
 import '../widgets/verme.dart';
+import 'cual_me_pongo.dart';
 import 'historial.dart';
 
 /// Conjuntos guardados (de la IA o armados a mano).
@@ -32,6 +33,12 @@ class PantallaConjuntos extends StatelessWidget {
           }()),
           onTap: () => Navigator.pop(context, 'usar'),
         ),
+        ListTile(
+          leading: const Icon(Icons.how_to_vote_outlined),
+          title: const Text('Ponerlo a votación'),
+          subtitle: const Text('Tus amigos eligen entre este y otros looks'),
+          onTap: () => Navigator.pop(context, 'votar'),
+        ),
         ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Cambiar nombre'), onTap: () => Navigator.pop(context, 'nombre')),
         ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Eliminar'), onTap: () => Navigator.pop(context, 'eliminar')),
         const SizedBox(height: 12),
@@ -45,6 +52,8 @@ class PantallaConjuntos extends StatelessWidget {
           await abrirVerme(context, c);
         case 'usar':
           await registrarLook(context, prendas: c.prendas, conjuntoId: c.id, nombre: c.nombre);
+        case 'votar':
+          await nuevaVotacion(context, con: c);
         case 'nombre':
           final control = TextEditingController(text: c.nombre);
           final nuevo = await showDialog<String>(
@@ -75,6 +84,11 @@ class PantallaConjuntos extends StatelessWidget {
       appBar: AppBar(
         title: Text('Mis conjuntos · ${datos.conjuntos.length}'),
         actions: [
+          IconButton(
+            tooltip: '¿Cuál me pongo? (votan tus amigos)',
+            icon: const Icon(Icons.how_to_vote_outlined),
+            onPressed: () => abrirVotaciones(context),
+          ),
           IconButton(
             tooltip: 'Lo que me puse (historial)',
             icon: const Icon(Icons.calendar_month_outlined),

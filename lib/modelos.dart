@@ -281,3 +281,71 @@ String haceCuanto(DateTime fecha) {
   if (dias < 60) return 'hace ${dias ~/ 7} semanas';
   return 'hace ${dias ~/ 30} meses';
 }
+
+/// «¿Cuál me pongo?»: 2–4 looks que tus amigos votan desde un enlace.
+class Votacion {
+  Votacion({this.id, required this.pregunta, required this.opciones, required this.cierra, this.elegida, DateTime? creado})
+      : creado = creado ?? DateTime.now();
+
+  static const minOpciones = 2, maxOpciones = 4;
+
+  final String? id;
+  final String pregunta;
+  final List<({String nombre, List<String> prendas, String? conjunto})> opciones;
+  final DateTime cierra;
+  final int? elegida;
+  final DateTime creado;
+
+  bool get cerrada => elegida != null || !cierra.isAfter(DateTime.now());
+
+  factory Votacion.desdeMapa(Map<String, dynamic> m) => Votacion(
+        id: m['id'] as String?,
+        pregunta: m['pregunta'] as String? ?? '¿Cuál me pongo?',
+        opciones: [
+          for (final o in (m['opciones'] as List? ?? const []))
+            (
+              nombre: (o as Map)['nombre']?.toString() ?? 'Look',
+              prendas: _lista(o['prendas']),
+              conjunto: o['conjunto'] as String?,
+            ),
+        ],
+        cierra: DateTime.tryParse(m['cierra'] as String? ?? '')?.toLocal() ?? DateTime.now(),
+        elegida: (m['elegida'] as num?)?.toInt(),
+        creado: DateTime.tryParse(m['creado'] as String? ?? '')?.toLocal(),
+      );
+
+  Map<String, dynamic> aMapa() => {
+        'pregunta': pregunta,
+        'opciones': [
+          for (final o in opciones) {'nombre': o.nombre, 'prendas': o.prendas, 'conjunto': o.conjunto},
+        ],
+        'cierra': cierra.toUtc().toIso8601String(),
+        'elegida': elegida,
+      };
+
+  /// Votos por opción (los votos de opciones inexistentes se ignoran).
+  List<int> conteo(List<Voto> votos) {
+    final c = List.filled(opciones.length, 0);
+    for (final v in votos) {
+      if (v.votacion == id && v.opcion >= 0 && v.opcion < c.length) c[v.opcion]++;
+    }
+    return c;
+  }
+}
+
+class Voto {
+  Voto({required this.votacion, required this.opcion, this.nombre, this.comentario, required this.creado});
+
+  final String votacion;
+  final int opcion;
+  final String? nombre, comentario;
+  final DateTime creado;
+
+  factory Voto.desdeMapa(Map<String, dynamic> m) => Voto(
+        votacion: m['votacion'] as String,
+        opcion: (m['opcion'] as num).toInt(),
+        nombre: m['nombre'] as String?,
+        comentario: m['comentario'] as String?,
+        creado: DateTime.tryParse(m['creado'] as String? ?? '')?.toLocal() ?? DateTime.now(),
+      );
+}

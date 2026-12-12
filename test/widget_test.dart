@@ -138,4 +138,22 @@ void main() {
     expect(a.sobra.single.prendas, ['b', 'c']);
     expect(AnalisisArmario.desdeMapa({}).faltan, isEmpty);
   });
+
+  test('¿Cuál me pongo?: lee la votación, cuenta votos y sabe si cerró', () {
+    final v = Votacion.desdeMapa({
+      'id': 'v1',
+      'pregunta': '¿Para la cita?',
+      'opciones': [
+        {'nombre': 'Look A', 'prendas': ['a', 'b'], 'conjunto': 'k1'},
+        {'nombre': 'Look B', 'prendas': ['c']},
+      ],
+      'cierra': DateTime.now().add(const Duration(hours: 3)).toUtc().toIso8601String(),
+    });
+    expect(v.opciones.last.conjunto, isNull);
+    expect(v.cerrada, isFalse);
+    Voto voto(String votacion, int opcion) => Voto(votacion: votacion, opcion: opcion, creado: DateTime.now());
+    expect(v.conteo([voto('v1', 0), voto('v1', 1), voto('v1', 1), voto('otra', 0), voto('v1', 7)]), [1, 2]);
+    expect(v.aMapa()['opciones'], hasLength(2));
+    expect(Votacion.desdeMapa({...v.aMapa(), 'elegida': 1}).cerrada, isTrue);
+  });
 }
