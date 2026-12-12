@@ -398,7 +398,10 @@ class _SelectorPrenda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final prendas = Armario.de(context).prendas.where((p) => (categoria == null || p.categoria == categoria) && !excluir.contains(p.id)).toList();
+    final prendas = Armario.de(context)
+        .prendas
+        .where((p) => p.disponible && (categoria == null || p.categoria == categoria) && !excluir.contains(p.id))
+        .toList();
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * .75,
       child: Column(children: [

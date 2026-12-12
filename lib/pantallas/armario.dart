@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../estado.dart';
 import '../modelos.dart';
 import '../servicios/recorte.dart';
+import '../servicios/repositorio.dart';
+import '../widgets/conjunto_hoy.dart';
 import '../widgets/comunes.dart';
 import 'prenda.dart';
 
@@ -92,6 +94,47 @@ class _PantallaArmarioState extends State<PantallaArmario> {
             ),
           );
 
+    final sinFiltros = _filtro == null && !_soloFavoritas && _busqueda.isEmpty;
+    final enCesto = datos.prendas.where((p) => p.estado == 'cesto').length;
+    final prestadas = datos.prendas.where((p) => p.estado == 'prestada').length;
+    final avisoCesto = enCesto == 0 && prestadas == 0
+        ? null
+        : Card(
+            margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.local_laundry_service_outlined, size: 20, color: t.colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Text([
+                      if (enCesto > 0) '$enCesto en el cesto',
+                      if (prestadas > 0) '$prestadas ${prestadas == 1 ? 'prestada' : 'prestadas'}',
+                    ].join(' · ')),
+                  ]),
+                  if (enCesto > 0)
+                    TextButton.icon(
+                      onPressed: () async {
+                        try {
+                          await Repositorio.instancia.vaciarCesto();
+                          if (context.mounted) avisar(context, 'Listo: todo lo del cesto está disponible otra vez.');
+                        } catch (_) {
+                          if (context.mounted) avisar(context, 'No se pudo actualizar. Revisa tu conexión.', error: true);
+                        }
+                      },
+                      icon: const Icon(Icons.done_all),
+                      label: const Text('Ya lavé todo'),
+                    ),
+                ],
+              ),
+            ),
+          );
+
     return Scaffold(
       appBar: AppBar(
         title: Text('Mi armario · ${datos.prendas.length}'),
@@ -167,12 +210,15 @@ class _PantallaArmarioState extends State<PantallaArmario> {
             )
           : lista.isEmpty
           ? const Vacio(icono: Icons.search_off, titulo: 'Sin resultados', texto: 'Prueba otro filtro o búsqueda.')
-          : Column(
-              children: [
-                ?aviso,
-                Expanded(
-                  child: GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+          : CustomScrollView(
+              slivers: [
+                // El conjunto del día y los avisos sólo con la vista completa (sin filtros ni búsqueda).
+                if (sinFiltros) const SliverToBoxAdapter(child: TarjetaConjuntoHoy()),
+                if (sinFiltros && avisoCesto != null) SliverToBoxAdapter(child: avisoCesto),
+                if (aviso != null) SliverToBoxAdapter(child: aviso),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+                  sliver: SliverGrid.builder(
                     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                       maxCrossAxisExtent: 190,
                       childAspectRatio: .78,

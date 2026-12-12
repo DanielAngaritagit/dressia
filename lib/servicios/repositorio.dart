@@ -83,6 +83,16 @@ class Repositorio {
     if (hechas > 0) _cambios.add('prendas');
   }
 
+  /// Cambia el estado (disponible / en el cesto / prestada) al momento.
+  Future<void> guardarEstado(Prenda p) => _hecho(
+        'prendas',
+        _db.from('prendas').update({'estado': p.estado, 'prestada_a': p.estado == 'prestada' ? p.prestadaA : null}).eq('id', p.id!),
+      );
+
+  /// «Ya lavé todo»: lo que estaba en el cesto vuelve a estar disponible.
+  Future<void> vaciarCesto() =>
+      _hecho('prendas', _db.from('prendas').update({'estado': 'disponible'}).eq('usuario', uid).eq('estado', 'cesto'));
+
   /// Guarda sólo la foto sin fondo de una prenda ya creada.
   Future<void> guardarRecorte(Prenda p) =>
       _hecho('prendas', _db.from('prendas').update({'foto_recorte': p.fotoRecorte}).eq('id', p.id!));

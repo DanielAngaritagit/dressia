@@ -51,7 +51,7 @@ export async function contextoDe(supabase: SupabaseClient, uid: string, opciones
   const [prendasR, perfilR, conjuntosR, valoracionesR] = await Promise.all([
     supabase.from("prendas")
       .select("id, categoria, subcategoria, nombre, colores, patron, estilos, formalidad, temporadas, material, ajuste, veces_usada, favorita")
-      .eq("usuario", uid).limit(300),
+      .eq("usuario", uid).eq("estado", "disponible").limit(300), // lo que está en el cesto o prestado no se sugiere
     supabase.from("perfiles").select("altura_cm, peso_kg, edad, genero, estilos, analisis, ciudad").eq("id", uid).single(),
     supabase.from("conjuntos").select("prendas").eq("usuario", uid).order("creado", { ascending: false }).limit(30),
     supabase.from("valoraciones").select("prendas, gusta").eq("usuario", uid).eq("gusta", false)

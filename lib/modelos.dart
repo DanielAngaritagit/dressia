@@ -25,6 +25,8 @@ const materialesDisponibles = {
   'cuero': 'Cuero', 'cuero sintetico': 'Cuero sintético', 'gamuza': 'Gamuza', 'terciopelo': 'Terciopelo', 'pana': 'Pana',
   'poliester': 'Poliéster', 'nylon': 'Nylon', 'metal': 'Metal', 'plastico': 'Plástico', 'otro': 'Otro',
 };
+/// Estado de una prenda: el asesor y el estilista sólo sugieren las disponibles.
+const estadosPrenda = {'disponible': 'Disponible', 'cesto': 'En el cesto', 'prestada': 'Prestada'};
 const ajustesDisponibles = {'ajustado': 'Ajustado', 'regular': 'Regular', 'holgado': 'Holgado'};
 const armonias = {
   'monocromatica': 'Monocromática', 'analoga': 'Análoga', 'complementaria': 'Complementaria',
@@ -49,6 +51,8 @@ class Prenda {
     this.fotoRecorte,
     this.fotosExtra = const [],
     this.miniatura,
+    this.estado = 'disponible',
+    this.prestadaA,
     this.favorita = false,
     this.vecesUsada = 0,
     this.material,
@@ -72,6 +76,8 @@ class Prenda {
   List<String> fotosExtra;
   /// Versión liviana de [fotoVisible] (null en prendas viejas: se genera sola en segundo plano).
   String? miniatura;
+  String estado; // disponible | cesto | prestada
+  String? prestadaA;
   bool favorita;
   int vecesUsada;
   String? material;
@@ -83,6 +89,8 @@ class Prenda {
 
   /// Para mostrar en pequeño (cuadrícula, chips, collages): la miniatura si ya existe.
   String get fotoMiniatura => miniatura ?? fotoVisible;
+
+  bool get disponible => estado == 'disponible';
 
   /// Máximo de fotos extra por prenda (igual que la restricción de la base de datos).
   static const maxFotosExtra = 3;
@@ -103,6 +111,8 @@ class Prenda {
         fotoRecorte: m['foto_recorte'] as String?,
         fotosExtra: _lista(m['fotos_extra']),
         miniatura: m['miniatura'] as String?,
+        estado: estadosPrenda.containsKey(m['estado']) ? m['estado'] as String : 'disponible',
+        prestadaA: m['prestada_a'] as String?,
         favorita: m['favorita'] as bool? ?? false,
         vecesUsada: (m['veces_usada'] as num?)?.toInt() ?? 0,
         material: m['material'] as String?,
@@ -124,6 +134,8 @@ class Prenda {
         'foto_recorte': fotoRecorte,
         'fotos_extra': fotosExtra,
         'miniatura': miniatura,
+        'estado': estado,
+        'prestada_a': estado == 'prestada' ? prestadaA : null,
         'favorita': favorita,
         'material': material,
         'ajuste': ajuste,

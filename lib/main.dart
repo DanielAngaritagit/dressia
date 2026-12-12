@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
 import 'pantallas/sesion.dart';
+import 'servicios/recordatorio.dart';
 import 'tema.dart';
 
 Future<void> main() async {
@@ -13,6 +14,8 @@ Future<void> main() async {
   if (Config.completa) {
     await Supabase.initialize(url: Config.supabaseUrl, publishableKey: Config.supabasePublishableKey);
   }
+  // Notificaciones locales del recordatorio diario (Android). Si falla, la app sigue normal.
+  Recordatorio.iniciar().catchError((_) {});
   runApp(const AppArmario());
 }
 

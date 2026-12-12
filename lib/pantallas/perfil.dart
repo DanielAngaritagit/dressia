@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config.dart';
 import '../estado.dart';
 import '../modelos.dart';
+import '../servicios/recordatorio.dart';
 import '../servicios/ia.dart';
 import '../servicios/imagenes.dart';
 import '../servicios/repositorio.dart';
@@ -262,7 +263,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       ),
       body: LayoutBuilder(builder: (context, c) {
         final columnas = c.maxWidth >= 900;
-        final izquierda = [datosCuerpo, if (esDueno) const _Invitados()];
+        final izquierda = [datosCuerpo, const _Recordatorio(), if (esDueno) const _Invitados()];
         final derecha = [fotoCuerpo, analisis];
         return SingleChildScrollView(
           padding: const EdgeInsets.all(12),
@@ -275,7 +276,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                       const SizedBox(width: 12),
                       Expanded(child: Column(children: derecha)),
                     ])
-                  : Column(children: [datosCuerpo, fotoCuerpo, analisis, if (esDueno) const _Invitados()]),
+                  : Column(children: [datosCuerpo, const _Recordatorio(), fotoCuerpo, analisis, if (esDueno) const _Invitados()]),
             ),
           ),
         );
@@ -351,6 +352,94 @@ class _InvitadosState extends State<_Invitados> {
             ]),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+/// Recordatorio diario «Tu conjunto de hoy» (notificación programada en el celular; sólo Android).
+class _Recordatorio extends StatefulWidget {
+  const _Recordatorio();
+
+  @override
+  State<_Recordatorio> createState() => _RecordatorioState();
+}
+
+class _RecordatorioState extends State<_Recordatorio> {
+  bool? _activo;
+  TimeOfDay _hora = const TimeOfDay(hour: 7, minute: 0);
+  bool _ocupado = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Recordatorio.disponible) {
+      Recordatorio.leer().then((v) {
+        if (mounted) {
+          setState(() {
+            _activo = v.$1;
+            _hora = v.$2;
+          });
+        }
+      });
+    }
+  }
+
+  Future<void> _aplicar(bool activo, TimeOfDay hora) async {
+    setState(() => _ocupado = true);
+    try {
+      if (activo) {
+        final ok = await Recordatorio.activar(hora);
+        if (!ok) {
+          if (mounted) avisar(context, 'Sin permiso de notificaciones. Actívalo en Ajustes del celular → Apps → DRESSIA.', error: true);
+          return;
+        }
+      } else {
+        await Recordatorio.desactivar();
+      }
+      setState(() {
+        _activo = activo;
+        _hora = hora;
+      });
+      if (mounted && activo) avisar(context, 'Listo: te aviso todos los días a las ${hora.format(context)}.');
+    } catch (_) {
+      if (mounted) avisar(context, 'No se pudo programar el recordatorio.', error: true);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: !Recordatorio.disponible
+            ? ListTile(
+                leading: const Icon(Icons.notifications_none),
+                title: const Text('Recordatorio diario'),
+                subtitle: const Text('Disponible en la app de Android. Aquí verás tu conjunto de hoy arriba en el Armario.'),
+              )
+            : Column(children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.notifications_active_outlined),
+                  title: const Text('Recordatorio diario'),
+                  subtitle: const Text('Una notificación para ver tu conjunto de hoy según el clima.'),
+                  value: _activo ?? false,
+                  onChanged: _activo == null || _ocupado ? null : (v) => _aplicar(v, _hora),
+                ),
+                ListTile(
+                  enabled: _activo == true && !_ocupado,
+                  leading: const Icon(Icons.schedule),
+                  title: const Text('Hora'),
+                  trailing: Text(_hora.format(context), style: t.textTheme.titleMedium),
+                  onTap: () async {
+                    final h = await showTimePicker(context: context, initialTime: _hora);
+                    if (h != null) _aplicar(true, h);
+                  },
+                ),
+              ]),
       ),
     );
   }

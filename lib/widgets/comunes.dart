@@ -71,8 +71,32 @@ class TarjetaPrenda extends StatelessWidget {
             Expanded(
               child: Stack(children: [
                 Positioned.fill(
-                  child: Padding(padding: const EdgeInsets.all(10), child: Hero(tag: 'prenda-${prenda.id}', child: FotoPrivada(prenda.fotoMiniatura))),
+                  child: Opacity(
+                    opacity: prenda.disponible ? 1 : .45, // en el cesto o prestada: atenuada
+                    child: Padding(padding: const EdgeInsets.all(10), child: Hero(tag: 'prenda-${prenda.id}', child: FotoPrivada(prenda.fotoMiniatura))),
+                  ),
                 ),
+                if (!prenda.disponible)
+                  Positioned(
+                    left: 6,
+                    bottom: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: esquema.secondaryContainer, borderRadius: BorderRadius.circular(20)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(
+                          prenda.estado == 'cesto' ? Icons.local_laundry_service_outlined : Icons.handshake_outlined,
+                          size: 14,
+                          color: esquema.onSecondaryContainer,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          prenda.estado == 'cesto' ? 'Cesto' : 'Prestada',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: esquema.onSecondaryContainer),
+                        ),
+                      ]),
+                    ),
+                  ),
                 if (prenda.favorita)
                   Positioned(top: 6, right: 6, child: Icon(Icons.favorite, size: 18, color: esquema.tertiary, semanticLabel: 'Favorita')),
                 if (seleccionada)

@@ -42,7 +42,7 @@ servir(async (req) => {
   const tieneBase = ctx.prendas.some((p) => p.categoria === "vestido") ||
     (ctx.prendas.some((p) => p.categoria === "superior") && ctx.prendas.some((p) => p.categoria === "inferior"));
   if (!tieneBase) throw new ErrorVisible("Agrega al menos una prenda superior y una inferior (o un vestido) para armar conjuntos.");
-  if (ancla && !ctx.porId.has(ancla)) throw new ErrorVisible("La prenda elegida no está en tu armario.");
+  if (ancla && !ctx.porId.has(ancla)) throw new ErrorVisible("La prenda elegida no está disponible (está en el cesto, prestada o ya no está en tu armario).");
 
   const climaTexto = ctx.clima
     ? `${ctx.clima.categoria} (hoy en ${ctx.clima.lugar}: ${ctx.clima.tmin}–${ctx.clima.tmax} °C, ${ctx.clima.lluvia} % de probabilidad de lluvia)`

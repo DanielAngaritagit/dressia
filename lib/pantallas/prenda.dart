@@ -280,6 +280,49 @@ class PantallaDetallePrenda extends StatefulWidget {
 class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
   bool _guardando = false, _subiendoExtra = false, _leyendo = false, _recortando = false;
 
+  /// Disponible / en el cesto / prestada: se guarda al momento.
+  Future<void> _cambiarEstado(String estado) async {
+    final p = widget.prenda;
+    String? aQuien;
+    if (estado == 'prestada') {
+      final control = TextEditingController(text: p.prestadaA);
+      aQuien = await showDialog<String>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: const Text('¿A quién se la prestaste?'),
+          content: TextField(
+            controller: control,
+            autofocus: true,
+            maxLength: 60,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(hintText: 'Opcional, p. ej. Andrés'),
+            onSubmitted: (v) => Navigator.pop(d, v.trim()),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(d, control.text.trim()), child: const Text('Listo')),
+          ],
+        ),
+      );
+      if (aQuien == null) return; // canceló
+    }
+    final antes = (p.estado, p.prestadaA);
+    setState(() {
+      p.estado = estado;
+      p.prestadaA = estado == 'prestada' && aQuien!.isNotEmpty ? aQuien : null;
+    });
+    try {
+      await Repositorio.instancia.guardarEstado(p);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        p.estado = antes.$1;
+        p.prestadaA = antes.$2;
+      });
+      avisar(context, 'No se pudo cambiar el estado. Revisa tu conexión.', error: true);
+    }
+  }
+
   /// Para prendas guardadas con la foto completa (p. ej. si el celular no pudo quitar el fondo al subirla).
   Future<void> _quitarFondo() async {
     setState(() => _recortando = true);
@@ -454,6 +497,35 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
               ],
               const SizedBox(height: 8),
               Text('Usada ${p.vecesUsada} ${p.vecesUsada == 1 ? 'vez' : 'veces'}', textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'disponible', icon: Icon(Icons.check_circle_outline), label: Text('Disponible')),
+                  ButtonSegment(value: 'cesto', icon: Icon(Icons.local_laundry_service_outlined), label: Text('Cesto')),
+                  ButtonSegment(value: 'prestada', icon: Icon(Icons.handshake_outlined), label: Text('Prestada')),
+                ],
+                selected: {p.estado},
+                showSelectedIcon: false, // sin el check extra: cabe en celulares angostos
+                onSelectionChanged: (s) => _cambiarEstado(s.first),
+              ),
+              if (p.estado == 'prestada')
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    (p.prestadaA ?? '').isEmpty ? 'Prestada' : 'Prestada a ${p.prestadaA}',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              if (!p.disponible)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'El asesor no la sugerirá hasta que esté disponible.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ),
               const SizedBox(height: 12),
               FilledButton.tonalIcon(
                 onPressed: () {
