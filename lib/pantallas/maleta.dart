@@ -313,7 +313,7 @@ class _PantallaNuevaMaletaState extends State<PantallaNuevaMaleta> {
                 onPressed: listo && !_armando ? _armar : null,
                 icon: _armando
                     ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.auto_awesome),
+                    : const Icon(Icons.luggage_rounded),
                 label: Text(_armando
                     ? 'Revisando el clima y tu armario…'
                     : listo

@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -12,6 +14,12 @@ Future<void> main() async {
   // Si algo falla al dibujarse, mostrar un aviso legible (con el detalle para reportarlo)
   // en vez del recuadro gris que Flutter pone en modo publicado.
   ErrorWidget.builder = (detalles) => _Fallo(detalles.exceptionAsString());
+  // Licencias de las tipografías incluidas (aparecen en «Licencias» de la app).
+  LicenseRegistry.addLicense(() async* {
+    for (final (paquete, archivo) in [('Inter', 'OFL-Inter.txt'), ('Bricolage Grotesque', 'OFL-BricolageGrotesque.txt')]) {
+      yield LicenseEntryWithLineBreaks([paquete], await rootBundle.loadString('assets/fonts/$archivo'));
+    }
+  });
   if (Config.completa) {
     await Supabase.initialize(url: Config.supabaseUrl, publishableKey: Config.supabasePublishableKey);
   }
@@ -32,8 +40,8 @@ class AppArmario extends StatelessWidget {
       locale: const Locale('es'),
       supportedLocales: const [Locale('es')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: temaArmario(Brightness.light),
-      darkTheme: temaArmario(Brightness.dark),
+      theme: temaArmario(),
+      themeMode: ThemeMode.dark,
       home: Config.completa
           ? const PuertaSesion()
           : const Scaffold(

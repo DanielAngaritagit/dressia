@@ -133,7 +133,7 @@ class _PantallaMeSirveState extends State<PantallaMeSirve> {
         Expanded(
           child: FilledButton.icon(
             onPressed: _foto == null || _analizando ? null : _analizar,
-            icon: const Icon(Icons.auto_awesome),
+            icon: const Icon(Icons.fact_check_outlined),
             label: const Text('Analizar'),
           ),
         ),
@@ -188,9 +188,9 @@ class _Resultado extends StatelessWidget {
 
     // Verde / ámbar / rojo según el veredicto (con icono y texto: no depende sólo del color).
     final (titulo, icono, fondo, texto) = switch (a.veredicto) {
-      'comprala' => ('Cómprala', Icons.thumb_up_alt_outlined, const Color(0xFFD7F5DD), const Color(0xFF0F5223)),
-      'no_la_necesitas' => ('No la necesitas', Icons.do_not_disturb_on_outlined, const Color(0xFFFFDAD6), const Color(0xFF7A1A12)),
-      _ => ('Piénsalo', Icons.help_outline, const Color(0xFFFFEDC2), const Color(0xFF5C4300)),
+      'comprala' => ('Cómprala', Icons.thumb_up_alt_outlined, const Color(0xFF1E3B2B), const Color(0xFFA8E6BE)),
+      'no_la_necesitas' => ('No la necesitas', Icons.do_not_disturb_on_outlined, const Color(0xFF4A1F26), const Color(0xFFFFB4AB)),
+      _ => ('Piénsalo', Icons.help_outline, const Color(0xFF4A3A12), const Color(0xFFFFD58A)),
     };
 
     Widget seccion(String titulo, Widget hijo) => Padding(

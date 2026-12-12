@@ -57,69 +57,95 @@ class TarjetaPrenda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final esquema = Theme.of(context).colorScheme;
+    final t = Theme.of(context);
+    final esquema = t.colorScheme;
+    final (detalle, colorDetalle) = switch (prenda.estado) {
+      'cesto' => ('En el cesto', esquema.primary),
+      'prestada' => ((prenda.prestadaA ?? '').isEmpty ? 'Prestada' : 'Prestada a ${prenda.prestadaA}', esquema.primary),
+      _ => (prenda.subcategoria ?? prenda.categoria.titulo, esquema.onSurfaceVariant),
+    };
     return Card(
+      margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: seleccionada ? esquema.primary : esquema.outlineVariant, width: seleccionada ? 3 : 1),
+        borderRadius: BorderRadius.circular(24),
+        side: seleccionada ? BorderSide(color: esquema.primary, width: 3) : BorderSide.none,
       ),
       child: InkWell(
         onTap: alTocar,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(children: [
-                Positioned.fill(
-                  child: Opacity(
-                    opacity: prenda.disponible ? 1 : .45, // en el cesto o prestada: atenuada
-                    child: Padding(padding: const EdgeInsets.all(10), child: Hero(tag: 'prenda-${prenda.id}', child: FotoPrivada(prenda.fotoMiniatura))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: Stack(children: [
+              Positioned.fill(
+                child: Opacity(
+                  opacity: prenda.disponible ? 1 : .4, // en el cesto o prestada: atenuada
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+                    child: Hero(tag: 'prenda-${prenda.id}', child: FotoPrivada(prenda.fotoMiniatura)),
                   ),
                 ),
-                if (!prenda.disponible)
-                  Positioned(
-                    left: 6,
-                    bottom: 4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: esquema.secondaryContainer, borderRadius: BorderRadius.circular(20)),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(
-                          prenda.estado == 'cesto' ? Icons.local_laundry_service_outlined : Icons.handshake_outlined,
-                          size: 14,
-                          color: esquema.onSecondaryContainer,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          prenda.estado == 'cesto' ? 'Cesto' : 'Prestada',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: esquema.onSecondaryContainer),
-                        ),
-                      ]),
-                    ),
-                  ),
-                if (prenda.favorita)
-                  Positioned(top: 6, right: 6, child: Icon(Icons.favorite, size: 18, color: esquema.tertiary, semanticLabel: 'Favorita')),
-                if (seleccionada)
-                  Positioned(top: 6, left: 6, child: Icon(Icons.check_circle, color: esquema.primary, semanticLabel: 'Seleccionada')),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-              child: Row(children: [
+              ),
+              if (prenda.favorita)
+                Positioned(top: 10, right: 10, child: Icon(Icons.favorite_rounded, size: 18, color: esquema.primary, semanticLabel: 'Favorita')),
+              if (seleccionada)
+                Positioned(top: 8, left: 8, child: Icon(Icons.check_circle_rounded, color: esquema.primary, semanticLabel: 'Seleccionada')),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(prenda.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleSmall),
+              const SizedBox(height: 2),
+              Row(children: [
                 for (final hex in prenda.coloresHex.take(3))
                   Container(
-                    width: 12,
-                    height: 12,
+                    width: 10,
+                    height: 10,
                     margin: const EdgeInsets.only(right: 4),
-                    decoration: BoxDecoration(color: colorDeHex(hex), shape: BoxShape.circle, border: Border.all(color: esquema.outlineVariant)),
+                    decoration: BoxDecoration(color: colorDeHex(hex), shape: BoxShape.circle, border: Border.all(color: esquema.outline, width: .5)),
                   ),
-                const SizedBox(width: 2),
-                Expanded(child: Text(prenda.titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge)),
+                if (prenda.coloresHex.isNotEmpty) const SizedBox(width: 2),
+                Expanded(
+                  child: Text(detalle, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall?.copyWith(color: colorDetalle)),
+                ),
               ]),
-            ),
-          ],
-        ),
+            ]),
+          ),
+        ]),
       ),
+    );
+  }
+}
+
+/// Logotipo de texto: «DRESS» claro + «IA» durazno.
+class MarcaDressia extends StatelessWidget {
+  const MarcaDressia({super.key, this.tamano = 22, this.compacta = false});
+  final double tamano;
+  final bool compacta; // sólo la «D» en un sello, para menús angostos
+
+  @override
+  Widget build(BuildContext context) {
+    final estilo = TextStyle(fontFamily: 'Bricolage', fontWeight: FontWeight.w800, fontSize: tamano, letterSpacing: .5, height: 1);
+    final esquema = Theme.of(context).colorScheme;
+    if (compacta) {
+      return Semantics(
+        label: 'DRESSIA',
+        excludeSemantics: true,
+        child: Container(
+          width: tamano * 2.4,
+          height: tamano * 2.4,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: esquema.surfaceContainerHigh, borderRadius: BorderRadius.circular(tamano * .8)),
+          child: Text('D', style: estilo.copyWith(color: esquema.primary, fontSize: tamano * 1.3)),
+        ),
+      );
+    }
+    return Semantics(
+      label: 'DRESSIA',
+      excludeSemantics: true,
+      child: Text.rich(TextSpan(children: [
+        TextSpan(text: 'DRESS', style: estilo.copyWith(color: esquema.onSurface)),
+        TextSpan(text: 'IA', style: estilo.copyWith(color: esquema.primary)),
+      ])),
     );
   }
 }
@@ -148,7 +174,7 @@ class CollageConjunto extends StatelessWidget {
       children: [
         for (final p in prendas.take(6))
           DecoratedBox(
-            decoration: BoxDecoration(color: esquema.surfaceContainerHighest.withValues(alpha: .35), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: esquema.surfaceContainerHigh, borderRadius: BorderRadius.circular(16)),
             child: Padding(padding: const EdgeInsets.all(6), child: Tooltip(message: p.titulo, child: FotoPrivada(p.fotoMiniatura))),
           ),
       ],
@@ -167,22 +193,31 @@ class Vacio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icono, size: 56, color: t.colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(titulo, style: t.textTheme.titleLarge, textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            Text(texto, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
-            if (accion != null) ...[const SizedBox(height: 20), accion!],
-          ]),
+    return LayoutBuilder(builder: (context, c) {
+      // En espacios bajos (p. ej. dentro de una tarjeta) se achica el ícono y el margen; si aun así no cabe, se desplaza.
+      final bajo = c.maxHeight.isFinite && c.maxHeight < 380;
+      return Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(bajo ? 16 : 32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: bajo ? 56 : 88,
+                height: bajo ? 56 : 88,
+                decoration: BoxDecoration(color: t.colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(bajo ? 18 : 28)),
+                child: Icon(icono, size: bajo ? 28 : 40, color: t.colorScheme.secondary),
+              ),
+              SizedBox(height: bajo ? 12 : 20),
+              Text(titulo, style: bajo ? t.textTheme.titleLarge : t.textTheme.headlineSmall, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Text(texto, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
+              if (accion != null) ...[const SizedBox(height: 20), accion!],
+            ]),
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
 

@@ -4,12 +4,19 @@ import '../estado.dart';
 import '../modelos.dart';
 import '../servicios/recorte.dart';
 import '../servicios/repositorio.dart';
+import '../tema.dart';
 import '../widgets/conjunto_hoy.dart';
 import '../widgets/comunes.dart';
+import 'cual_me_pongo.dart';
+import 'historial.dart';
+import 'lo_que_falta.dart';
+import 'maleta.dart';
 import 'me_sirve.dart';
 import 'prenda.dart';
 
-/// Cuadrícula del armario con filtros por categoría, búsqueda y favoritas.
+const _dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+/// Inicio del armario: saludo, look de hoy, atajos y la cuadrícula con filtros y búsqueda.
 class PantallaArmario extends StatefulWidget {
   const PantallaArmario({super.key, required this.alArmarCon});
   final void Function(String idPrenda) alArmarCon;
@@ -20,9 +27,16 @@ class PantallaArmario extends StatefulWidget {
 
 class _PantallaArmarioState extends State<PantallaArmario> {
   Categoria? _filtro;
-  bool _soloFavoritas = false;
+  bool _soloFavoritas = false, _buscando = false;
   String _busqueda = '';
   int? _recortando; // cuántas faltan mientras se quita el fondo a todas
+  final _campoBusqueda = TextEditingController();
+
+  @override
+  void dispose() {
+    _campoBusqueda.dispose();
+    super.dispose();
+  }
 
   /// Quita el fondo, una por una, a las prendas que se guardaron con la foto completa.
   Future<void> _recortarTodas(List<Prenda> pendientes) async {
@@ -51,10 +65,63 @@ class _PantallaArmarioState extends State<PantallaArmario> {
     );
   }
 
+  Future<void> _vaciarCesto() async {
+    try {
+      await Repositorio.instancia.vaciarCesto();
+      if (mounted) avisar(context, 'Todo lo del cesto está disponible otra vez.');
+    } catch (_) {
+      if (mounted) avisar(context, 'No se pudo actualizar. Revisa tu conexión.', error: true);
+    }
+  }
+
+  void _alternarBusqueda() => setState(() {
+    _buscando = !_buscando;
+    if (!_buscando) {
+      _busqueda = '';
+      _campoBusqueda.clear();
+    }
+  });
+
+  void _abrirPrenda(DatosArmario datos, Prenda p) => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => Armario(
+        datos: datos,
+        child: PantallaDetallePrenda(prenda: p, alArmarCon: widget.alArmarCon),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final datos = Armario.de(context);
     final t = Theme.of(context);
+
+    if (!datos.cargado) {
+      return Scaffold(
+        body: datos.error != null
+            ? Vacio(icono: Icons.wifi_off_rounded, titulo: 'Sin conexión', texto: datos.error!)
+            : const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (datos.prendas.isEmpty) {
+      return Scaffold(
+        body: Vacio(
+          icono: Icons.checkroom_rounded,
+          titulo: 'Tu armario está vacío',
+          texto: 'Toma fotos de tu ropa sobre un fondo liso. Del resto me encargo yo.',
+          accion: FilledButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => Armario(datos: datos, child: const PantallaNuevaPrenda()),
+              ),
+            ),
+            icon: const Icon(Icons.add_a_photo_outlined),
+            label: const Text('Agregar mi primera prenda'),
+          ),
+        ),
+      );
+    }
+
     final lista = datos.prendas.where((p) {
       if (_filtro != null && p.categoria != _filtro) return false;
       if (_soloFavoritas && !p.favorita) return false;
@@ -62,192 +129,327 @@ class _PantallaArmarioState extends State<PantallaArmario> {
       final texto = [p.titulo, p.subcategoria, ...p.colores, ...p.estilos, p.patron].whereType<String>().join(' ').toLowerCase();
       return texto.contains(_busqueda.toLowerCase());
     }).toList();
-
-    final sinFondo = datos.prendas.where((p) => p.fotoRecorte == null).toList();
-    final aviso = sinFondo.isEmpty && _recortando == null
-        ? null
-        : Card(
-            margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            color: t.colorScheme.secondaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  Text(
-                    _recortando != null
-                        ? 'Quitando el fondo… faltan $_recortando'
-                        : '${sinFondo.length} ${sinFondo.length == 1 ? 'prenda conserva' : 'prendas conservan'} el fondo de la foto.',
-                    style: TextStyle(color: t.colorScheme.onSecondaryContainer),
-                  ),
-                  FilledButton.tonalIcon(
-                    onPressed: _recortando != null ? null : () => _recortarTodas(sinFondo),
-                    icon: _recortando != null
-                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.auto_fix_high),
-                    label: Text(sinFondo.length == 1 ? 'Quitar el fondo' : 'Quitar el fondo a todas'),
-                  ),
-                ],
-              ),
-            ),
-          );
-
     final sinFiltros = _filtro == null && !_soloFavoritas && _busqueda.isEmpty;
+    final sinFondo = datos.prendas.where((p) => p.fotoRecorte == null).toList();
     final enCesto = datos.prendas.where((p) => p.estado == 'cesto').length;
     final prestadas = datos.prendas.where((p) => p.estado == 'prestada').length;
-    final avisoCesto = enCesto == 0 && prestadas == 0
-        ? null
-        : Card(
-            margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 4,
-                children: [
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.local_laundry_service_outlined, size: 20, color: t.colorScheme.primary),
-                    const SizedBox(width: 8),
-                    Text([
-                      if (enCesto > 0) '$enCesto en el cesto',
-                      if (prestadas > 0) '$prestadas ${prestadas == 1 ? 'prestada' : 'prestadas'}',
-                    ].join(' · ')),
-                  ]),
-                  if (enCesto > 0)
-                    TextButton.icon(
-                      onPressed: () async {
-                        try {
-                          await Repositorio.instancia.vaciarCesto();
-                          if (context.mounted) avisar(context, 'Listo: todo lo del cesto está disponible otra vez.');
-                        } catch (_) {
-                          if (context.mounted) avisar(context, 'No se pudo actualizar. Revisa tu conexión.', error: true);
-                        }
-                      },
-                      icon: const Icon(Icons.done_all),
-                      label: const Text('Ya lavé todo'),
-                    ),
-                ],
-              ),
-            ),
-          );
+    final nombre = (datos.perfil?.nombre ?? '').trim().split(RegExp(r'[\s._]')).first;
+    final hoy = DateTime.now();
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Mi armario · ${datos.prendas.length}'),
-        actions: [
-          IconButton(
-            tooltip: '¿Me sirve esta prenda? (de compras)',
-            icon: const Icon(Icons.shopping_bag_outlined),
-            onPressed: () => abrirMeSirve(context),
-          ),
-          IconButton(
-            tooltip: _soloFavoritas ? 'Ver todas' : 'Sólo favoritas',
-            isSelected: _soloFavoritas,
-            icon: const Icon(Icons.favorite_border),
-            selectedIcon: Icon(Icons.favorite, color: t.colorScheme.tertiary),
-            onPressed: () => setState(() => _soloFavoritas = !_soloFavoritas),
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(112),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Buscar: "jean azul", "elegante"…',
-                    prefixIcon: Icon(Icons.search),
-                    isDense: true,
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final ancho = c.maxWidth >= 900;
+            final lado = c.maxWidth > 1240 ? (c.maxWidth - 1200) / 2 : (ancho ? 28.0 : 16.0);
+            SliverToBoxAdapter bloque(Widget w, {double arriba = 16}) => SliverToBoxAdapter(
+              child: Padding(padding: EdgeInsets.fromLTRB(lado, arriba, lado, 0), child: w),
+            );
+
+            final cabecera = Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_dias[hoy.weekday - 1]} · ${datos.prendas.length} prendas',
+                        style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        nombre.isEmpty ? '¿Qué te pones hoy?' : 'Hola, ${nombre[0].toUpperCase()}${nombre.substring(1)}',
+                        style: (ancho ? t.textTheme.displaySmall : t.textTheme.headlineMedium),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
-                  onChanged: (v) => setState(() => _busqueda = v.trim()),
                 ),
-              ),
-              SizedBox(
-                height: 48,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: ChoiceChip(
-                        label: const Text('Todo'),
-                        selected: _filtro == null,
-                        onSelected: (_) => setState(() => _filtro = null),
-                      ),
+                IconButton(
+                  tooltip: _buscando ? 'Cerrar búsqueda' : 'Buscar',
+                  onPressed: _alternarBusqueda,
+                  icon: Icon(_buscando ? Icons.close_rounded : Icons.search_rounded),
+                ),
+                IconButton(
+                  tooltip: _soloFavoritas ? 'Ver todas' : 'Sólo favoritas',
+                  isSelected: _soloFavoritas,
+                  icon: const Icon(Icons.favorite_border_rounded),
+                  selectedIcon: Icon(Icons.favorite_rounded, color: t.colorScheme.primary),
+                  onPressed: () => setState(() => _soloFavoritas = !_soloFavoritas),
+                ),
+              ],
+            );
+
+            final hoyYAtajos = ancho
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Expanded(flex: 3, child: TarjetaConjuntoHoy()),
+                      const SizedBox(width: 20),
+                      Expanded(flex: 2, child: _Atajos(enCuadricula: true)),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [const TarjetaConjuntoHoy(), const SizedBox(height: 16), _Atajos(enCuadricula: false)],
+                  );
+
+            final categorias = [for (final cat in Categoria.values) (cat, datos.prendas.where((p) => p.categoria == cat).length)]
+                .where((e) => e.$2 > 0)
+                .toList();
+
+            return CustomScrollView(
+              slivers: [
+                bloque(cabecera, arriba: 12),
+                if (_buscando)
+                  bloque(
+                    TextField(
+                      controller: _campoBusqueda,
+                      autofocus: true,
+                      decoration: const InputDecoration(hintText: 'Jean azul, algo elegante…', prefixIcon: Icon(Icons.search_rounded)),
+                      onChanged: (v) => setState(() => _busqueda = v.trim()),
                     ),
-                    for (final c in Categoria.values)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: ChoiceChip(
-                          avatar: Icon(c.icono, size: 18),
-                          label: Text('${c.titulo} ${datos.prendas.where((p) => p.categoria == c).length}'),
-                          selected: _filtro == c,
-                          onSelected: (s) => setState(() => _filtro = s ? c : null),
-                        ),
+                  ),
+                if (sinFiltros) bloque(hoyYAtajos, arriba: 20),
+                if (sinFiltros && (enCesto > 0 || prestadas > 0))
+                  bloque(
+                    _Aviso(
+                      icono: Icons.local_laundry_service_outlined,
+                      texto: [
+                        if (enCesto > 0) '$enCesto en el cesto',
+                        if (prestadas > 0) '$prestadas ${prestadas == 1 ? 'prestada' : 'prestadas'}',
+                      ].join(' · '),
+                      accion: enCesto > 0 ? TextButton(onPressed: _vaciarCesto, child: const Text('Ya lavé todo')) : null,
+                    ),
+                  ),
+                if (sinFondo.isNotEmpty || _recortando != null)
+                  bloque(
+                    _Aviso(
+                      icono: Icons.auto_fix_high_outlined,
+                      texto: _recortando != null
+                          ? 'Quitando el fondo… faltan $_recortando'
+                          : '${sinFondo.length} ${sinFondo.length == 1 ? 'prenda tiene' : 'prendas tienen'} el fondo de la foto',
+                      accion: _recortando != null
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                            )
+                          : TextButton(onPressed: () => _recortarTodas(sinFondo), child: const Text('Quitarlo')),
+                    ),
+                    arriba: 10,
+                  ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 64,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: EdgeInsets.fromLTRB(lado, 20, lado, 4),
+                      children: [
+                        _Pildora(texto: 'Todo ${datos.prendas.length}', activa: _filtro == null, alTocar: () => setState(() => _filtro = null)),
+                        for (final (cat, n) in categorias)
+                          _Pildora(
+                            texto: '${cat.titulo} $n',
+                            activa: _filtro == cat,
+                            alTocar: () => setState(() => _filtro = _filtro == cat ? null : cat),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (lista.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Vacio(icono: Icons.search_off_rounded, titulo: 'Nada por aquí', texto: 'Prueba con otro filtro o búsqueda.'),
+                  )
+                else
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(lado, 12, lado, 32),
+                    sliver: SliverGrid.builder(
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: ancho ? 230 : 200,
+                        childAspectRatio: .76,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
                       ),
-                  ],
+                      itemCount: lista.length,
+                      itemBuilder: (context, i) =>
+                          TarjetaPrenda(key: ValueKey(lista[i].id), prenda: lista[i], alTocar: () => _abrirPrenda(datos, lista[i])),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Atajos a las herramientas: fila de 5 en el celular, cuadrícula al lado del look en pantallas anchas.
+class _Atajos extends StatelessWidget {
+  const _Atajos({required this.enCuadricula});
+  final bool enCuadricula;
+
+  @override
+  Widget build(BuildContext context) {
+    final atajos = <(IconData, String, String, void Function(BuildContext))>[
+      (Icons.shopping_bag_outlined, '¿Me sirve?', 'Antes de comprar', abrirMeSirve),
+      (Icons.luggage_outlined, 'Maleta', 'Para tu viaje', abrirMaletas),
+      (Icons.how_to_vote_outlined, 'Votar', 'Tus amigos eligen', abrirVotaciones),
+      (Icons.extension_outlined, 'Me falta', 'Qué comprar', abrirLoQueFalta),
+      (Icons.calendar_month_outlined, 'Historial', 'Lo que te pusiste', abrirHistorial),
+    ];
+    if (!enCuadricula) {
+      return Row(
+        children: [
+          for (final a in atajos)
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: a.$2,
+                excludeSemantics: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => a.$4(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(color: Paleta.tarjeta, borderRadius: BorderRadius.circular(18)),
+                          child: Icon(a.$1, color: Paleta.lila),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          a.$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, color: Paleta.texto),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ],
+            ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        for (final (i, a) in atajos.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+            child: SizedBox(
+              height: 58,
+              child: Material(
+                color: Paleta.tarjeta,
+                borderRadius: BorderRadius.circular(22),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(22),
+                  onTap: () => a.$4(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      children: [
+                        Icon(a.$1, color: Paleta.lila),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                a.$2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w700, color: Paleta.texto),
+                              ),
+                              Text(
+                                a.$3,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, color: Paleta.suave),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded, color: Paleta.suave),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Pildora extends StatelessWidget {
+  const _Pildora({required this.texto, required this.activa, required this.alTocar});
+  final String texto;
+  final bool activa;
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Semantics(
+        selected: activa,
+        button: true,
+        child: Material(
+          color: activa ? Paleta.texto : Paleta.tarjeta,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: alTocar,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  texto,
+                  style: TextStyle(fontWeight: activa ? FontWeight.w700 : FontWeight.w500, color: activa ? Paleta.fondo : Paleta.texto),
+                ),
+              ),
+            ),
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PantallaNuevaPrenda())),
-        icon: const Icon(Icons.add_a_photo_outlined),
-        label: const Text('Agregar prenda'),
+    );
+  }
+}
+
+class _Aviso extends StatelessWidget {
+  const _Aviso({required this.icono, required this.texto, this.accion});
+  final IconData icono;
+  final String texto;
+  final Widget? accion;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+      constraints: const BoxConstraints(minHeight: 52),
+      decoration: BoxDecoration(color: Paleta.tarjeta, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        children: [
+          Icon(icono, size: 20, color: Paleta.durazno),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(texto, style: const TextStyle(color: Paleta.texto)),
+          ),
+          ?accion,
+        ],
       ),
-      body: !datos.cargado
-          ? (datos.error != null
-                ? Vacio(icono: Icons.wifi_off, titulo: 'Sin conexión', texto: datos.error!)
-                : const Center(child: CircularProgressIndicator()))
-          : datos.prendas.isEmpty
-          ? const Vacio(
-              icono: Icons.checkroom,
-              titulo: 'Tu armario está vacío',
-              texto: 'Toma fotos de tus prendas y accesorios sobre un fondo liso. La app quita el fondo y las clasifica sola.',
-            )
-          : lista.isEmpty
-          ? const Vacio(icono: Icons.search_off, titulo: 'Sin resultados', texto: 'Prueba otro filtro o búsqueda.')
-          : CustomScrollView(
-              slivers: [
-                // El conjunto del día y los avisos sólo con la vista completa (sin filtros ni búsqueda).
-                if (sinFiltros) const SliverToBoxAdapter(child: TarjetaConjuntoHoy()),
-                if (sinFiltros && avisoCesto != null) SliverToBoxAdapter(child: avisoCesto),
-                if (aviso != null) SliverToBoxAdapter(child: aviso),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-                  sliver: SliverGrid.builder(
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 190,
-                      childAspectRatio: .78,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                    ),
-                    itemCount: lista.length,
-                    itemBuilder: (context, i) => TarjetaPrenda(
-                      key: ValueKey(lista[i].id),
-                      prenda: lista[i],
-                      alTocar: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => Armario(
-                            datos: datos,
-                            child: PantallaDetallePrenda(prenda: lista[i], alArmarCon: widget.alArmarCon),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
     );
   }
 }

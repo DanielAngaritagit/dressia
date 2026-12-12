@@ -7,6 +7,7 @@ import '../estado.dart';
 import '../modelos.dart';
 import '../servicios/ia.dart';
 import '../servicios/repositorio.dart';
+import '../tema.dart';
 import 'comunes.dart';
 import 'verme.dart';
 import '../pantallas/historial.dart';
@@ -31,7 +32,15 @@ class _TarjetaConjuntoHoyState extends State<TarjetaConjuntoHoy> {
     return '${d.year}-${d.month}-${d.day}';
   }
 
-  String get _clave => 'conjunto_hoy_${Repositorio.instancia.uid}';
+  String get _clave {
+    String uid;
+    try {
+      uid = Repositorio.instancia.uid;
+    } catch (_) {
+      uid = 'demo'; // sin sesión (vitrina de diseño)
+    }
+    return 'conjunto_hoy_$uid';
+  }
 
   @override
   void initState() {
@@ -145,77 +154,106 @@ class _TarjetaConjuntoHoyState extends State<TarjetaConjuntoHoy> {
     Widget contenido;
     if (_error != null) {
       contenido = Row(children: [
-        Expanded(child: Text(_error!, style: TextStyle(color: t.colorScheme.onSurfaceVariant))),
+        Expanded(child: Text(_error!, style: const TextStyle(color: Paleta.suave))),
         TextButton(onPressed: _pedir, child: const Text('Reintentar')),
       ]);
     } else if (!vigente || _pensando) {
-      contenido = const Row(children: [
-        SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-        SizedBox(width: 12),
-        Expanded(child: Text('Armando tu conjunto de hoy…')),
-      ]);
+      contenido = const SizedBox(
+        height: 120,
+        child: Row(children: [
+          SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
+          SizedBox(width: 14),
+          Expanded(child: Text('Armando tu look de hoy…', style: TextStyle(color: Paleta.texto))),
+        ]),
+      );
     } else {
       contenido = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
-          height: 64,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: prendas.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, i) => Tooltip(
-              message: prendas[i].titulo,
-              child: Container(
-                width: 64,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(color: t.colorScheme.surface, borderRadius: BorderRadius.circular(12)),
-                child: FotoPrivada(prendas[i].fotoMiniatura),
+          height: 112,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, p) in prendas.take(4).indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: Tooltip(
+                  message: p.titulo,
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: Paleta.realceAlto, borderRadius: BorderRadius.circular(20)),
+                    child: FotoPrivada(p.fotoMiniatura),
+                  ),
+                ),
               ),
-            ),
-          ),
+            ],
+          ]),
         ),
-        const SizedBox(height: 8),
-        Text(c.nombre, style: t.textTheme.titleSmall),
+        const SizedBox(height: 12),
+        Text(c.nombre, style: t.textTheme.titleMedium?.copyWith(color: Paleta.texto)),
         if ((c.explicacion ?? '').isNotEmpty)
-          Text(c.explicacion!, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          _usado
-              ? Chip(avatar: const Icon(Icons.check, size: 18), label: const Text('Te lo pusiste hoy'), visualDensity: VisualDensity.compact)
-              : FilledButton.tonalIcon(onPressed: _meLoPongo, icon: const Icon(Icons.check), label: const Text('Me lo pongo')),
-          TextButton.icon(onPressed: _pedir, icon: const Icon(Icons.refresh, size: 18), label: const Text('Otro')),
-          TextButton.icon(
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(c.explicacion!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Paleta.suave, fontSize: 13)),
+          ),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: _usado
+                ? Container(
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Paleta.realceAlto, borderRadius: BorderRadius.circular(24)),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.check_rounded, size: 20, color: Paleta.durazno),
+                      SizedBox(width: 8),
+                      Text('Te lo pusiste hoy', style: TextStyle(fontWeight: FontWeight.w600, color: Paleta.texto)),
+                    ]),
+                  )
+                : FilledButton(onPressed: _meLoPongo, child: const Text('Me lo pongo')),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            tooltip: 'Verme con este look',
+            style: IconButton.styleFrom(backgroundColor: Paleta.realceAlto, foregroundColor: Paleta.texto, minimumSize: const Size(48, 48)),
             onPressed: () => abrirVerme(context, c),
-            icon: const Icon(Icons.person_outline, size: 18),
-            label: const Text('Verme'),
+            icon: const Icon(Icons.person_outline_rounded),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            tooltip: 'Otro look',
+            style: IconButton.styleFrom(backgroundColor: Paleta.realceAlto, foregroundColor: Paleta.texto, minimumSize: const Size(48, 48)),
+            onPressed: _pedir,
+            icon: const Icon(Icons.refresh_rounded),
           ),
         ]),
       ]);
     }
 
-    return Card(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      color: t.colorScheme.primaryContainer.withValues(alpha: .55),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 4, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Icon(Icons.wb_sunny_outlined, size: 20, color: t.colorScheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: 'Tu conjunto de hoy', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                  if (_clima != null) TextSpan(text: ' · $_clima', style: t.textTheme.bodySmall),
-                ]),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 12, 8, 18),
+      decoration: BoxDecoration(color: Paleta.realce, borderRadius: BorderRadius.circular(28)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Text('LOOK DE HOY', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1, color: Paleta.durazno)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _clima == null
+                  ? null
+                  : Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(color: Paleta.realceAlto, borderRadius: BorderRadius.circular(20)),
+                      child: Text(_clima!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFFE4D6F2))),
+                    ),
             ),
-            IconButton(tooltip: 'Ocultar por hoy', icon: const Icon(Icons.close, size: 20), onPressed: _ocultar),
-          ]),
-          Padding(padding: const EdgeInsets.only(right: 12), child: contenido),
+          ),
+          IconButton(
+            tooltip: 'Ocultar por hoy',
+            icon: const Icon(Icons.close_rounded, size: 20, color: Paleta.suave),
+            onPressed: _ocultar,
+          ),
         ]),
-      ),
+        Padding(padding: const EdgeInsets.only(right: 10, top: 4), child: contenido),
+      ]),
     );
   }
 }

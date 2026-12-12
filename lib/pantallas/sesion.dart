@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../widgets/comunes.dart';
 import 'inicio.dart';
 
 /// Decide qué mostrar según la sesión. App y web admiten a cualquier usuario con cuenta: el servidor
@@ -80,11 +81,9 @@ class _PantallaSesionState extends State<PantallaSesion> {
               child: Form(
                 key: _form,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Icon(Icons.checkroom_rounded, size: 64, color: t.colorScheme.primary),
-                  const SizedBox(height: 12),
-                  Text('DRESSIA', textAlign: TextAlign.center, style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  Text('Tu ropa, tu estilo y un asesor de moda en el bolsillo.',
+                  const Center(child: MarcaDressia(tamano: 44)),
+                  const SizedBox(height: 10),
+                  Text('Tu ropa, tu estilo, tu asesor.',
                       textAlign: TextAlign.center, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 28),
                   if (widget.aviso != null) ...[

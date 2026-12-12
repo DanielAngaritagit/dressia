@@ -3,7 +3,7 @@
     "short_name": "DRESSIA",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#2A1640",
+    "background_color": "#150D1C",
     "theme_color": "#2A1640",
     "description": "Armario digital con asesor de moda",
     "orientation": "portrait-primary",

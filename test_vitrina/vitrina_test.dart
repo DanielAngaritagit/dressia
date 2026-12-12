@@ -1,0 +1,114 @@
+// Vitrina de diseño: dibuja las pantallas principales con datos inventados (sin Supabase) y las
+// guarda como PNG para revisar el diseño en celular, tablet y PC. No forma parte de los tests normales.
+//   flutter test test_vitrina --update-goldens   → imágenes en test_vitrina/capturas/
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:armario/estado.dart';
+import 'package:armario/modelos.dart';
+import 'package:armario/pantallas/inicio.dart';
+import 'package:armario/pantallas/sesion.dart';
+import 'package:armario/tema.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+Future<void> _fuentes() async {
+  Future<void> cargar(String familia, List<String> archivos) async {
+    final f = FontLoader(familia);
+    for (final a in archivos) {
+      f.addFont(Future.value(ByteData.sublistView(File(a).readAsBytesSync())));
+    }
+    await f.load();
+  }
+
+  await cargar('Inter', [for (final w in [400, 500, 600, 700]) 'assets/fonts/Inter-$w.ttf']);
+  await cargar('Bricolage', [for (final w in [600, 700, 800]) 'assets/fonts/BricolageGrotesque-$w.ttf']);
+  final sdk = Platform.environment['FLUTTER_ROOT'] ?? 'C:/src/flutter';
+  await cargar('MaterialIcons', ['$sdk/bin/cache/artifacts/material_fonts/materialicons-regular.otf']);
+}
+
+DatosArmario _demo() {
+  Prenda p(String id, Categoria c, String nombre, List<String> hex, {String estado = 'disponible', bool favorita = false, String? sub}) =>
+      Prenda(id: id, categoria: c, nombre: nombre, subcategoria: sub, coloresHex: hex, foto: 'demo/$id.jpg', fotoRecorte: 'demo/$id.png', estado: estado, favorita: favorita);
+  final prendas = [
+    p('1', Categoria.superior, 'Camiseta blanca logo', ['#F5F5F0'], sub: 'Camiseta', favorita: true),
+    p('2', Categoria.superior, 'Polo terracota', ['#B5543A'], sub: 'Polo', estado: 'cesto'),
+    p('3', Categoria.inferior, 'Jean oscuro recto', ['#2F3A56'], sub: 'Jean'),
+    p('4', Categoria.abrigo, 'Chaqueta oliva', ['#7A8C6E'], sub: 'Chaqueta'),
+    p('5', Categoria.calzado, 'Tenis blancos', ['#FFFFFF', '#222222'], sub: 'Tenis'),
+    p('6', Categoria.inferior, 'Pantalón beige', ['#C9B79C'], sub: 'Chino', estado: 'prestada'),
+    p('7', Categoria.superior, 'Camisa lino azul', ['#9DB4D6'], sub: 'Camisa'),
+    p('8', Categoria.accesorio, 'Gorra negra', ['#1A1A1A'], sub: 'Gorra'),
+  ];
+  return DatosArmario.demo(
+    prendas: prendas,
+    conjuntos: [
+      Conjunto(id: 'c1', nombre: 'Casual de jueves', prendas: ['4', '1', '3', '5'], ocasion: 'Día a día', origen: 'ia'),
+      Conjunto(id: 'c2', nombre: 'Cena tranquila', prendas: ['7', '3', '5'], ocasion: 'Cita'),
+    ],
+    perfil: Perfil(id: 'u', nombre: 'dani', ciudad: 'Bogotá'),
+  );
+}
+
+Future<void> _capturar(WidgetTester t, String nombre, Size tamano, Widget pantalla, {String? tocar}) async {
+  t.view.physicalSize = tamano;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: temaArmario(), home: pantalla));
+  await t.pump(const Duration(milliseconds: 600));
+  if (tocar != null) {
+    await t.tap(find.bySemanticsLabel(tocar).last);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+  }
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile('capturas/$nombre.png'));
+}
+
+void main() {
+  setUpAll(() async {
+    final hoy = DateTime.now();
+    SharedPreferences.setMockInitialValues({
+      'conjunto_hoy_demo': jsonEncode({
+        'fecha': '${hoy.year}-${hoy.month}-${hoy.day}',
+        'nombre': 'Capas para un día fresco',
+        'prendas': ['4', '1', '3', '5'],
+        'explicacion': 'La chaqueta oliva abriga en la mañana y el blanco ilumina el jean oscuro.',
+        'clima': 'Bogotá: 9–19 °C',
+      }),
+    });
+    await _fuentes();
+    // Supabase «vacío»: sin sesión y sin red (las pantallas que lo consultan muestran su estado sin datos).
+    await Supabase.initialize(
+      url: 'https://demo.supabase.co',
+      publishableKey: 'demo',
+      authOptions: const FlutterAuthClientOptions(localStorage: EmptyLocalStorage(), detectSessionInUri: false),
+    );
+  });
+
+  const celular = Size(390, 844), tablet = Size(900, 1100), pc = Size(1440, 900);
+
+  for (final (nombre, tamano) in [('celular', celular), ('tablet', tablet), ('pc', pc)]) {
+    testWidgets('armario · $nombre', (t) async {
+      await _capturar(t, 'armario_$nombre', tamano, Inicio(datosDePrueba: _demo()));
+    });
+  }
+
+  for (final seccion in ['Looks', 'Asesor', 'Tú']) {
+    testWidgets('$seccion · celular', (t) async {
+      await _capturar(t, 'seccion_${seccion.toLowerCase()}', celular, Inicio(datosDePrueba: _demo()), tocar: seccion);
+    });
+  }
+
+  testWidgets('Looks · pc', (t) async {
+    await _capturar(t, 'seccion_looks_pc', pc, Inicio(datosDePrueba: _demo()), tocar: 'Looks');
+  });
+
+  testWidgets('inicio de sesión · celular', (t) async {
+    await _capturar(t, 'sesion_celular', celular, const PantallaSesion());
+  });
+}

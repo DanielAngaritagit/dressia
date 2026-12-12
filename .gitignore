@@ -51,3 +51,6 @@ app.*.map.json
 config.json
 supabase/.temp/
 supabase/.branches/
+
+# Capturas de la vitrina de diseño (flutter test test_vitrina --update-goldens)
+test_vitrina/capturas/

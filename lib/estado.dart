@@ -25,6 +25,13 @@ class DatosArmario extends ChangeNotifier {
     ];
   }
 
+  /// Datos fijos sin conexión: sólo para la vitrina de diseño (test_vitrina/), nunca en la app.
+  @visibleForTesting
+  DatosArmario.demo({this.prendas = const [], this.conjuntos = const [], this.perfil, this.usos = const []}) {
+    cargado = true;
+    _subs = [];
+  }
+
   Future<void> _releer(String tabla) async {
     final r = Repositorio.instancia;
     try {

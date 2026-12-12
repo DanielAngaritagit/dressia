@@ -9,19 +9,18 @@ import '../servicios/ia.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
 import '../widgets/verme.dart';
-import 'cual_me_pongo.dart';
-import 'lo_que_falta.dart';
-import 'maleta.dart';
-import 'me_sirve.dart';
 
 const _ocasiones = ['Día a día', 'Trabajo', 'Universidad', 'Cita', 'Fiesta', 'Evento formal', 'Deporte', 'Viaje', 'Playa'];
 
 /// Asesor de moda: la IA propone conjuntos con TU ropa y los recorres en un carrusel
 /// (derecha = guardar, izquierda = descartar). También puedes armar uno a mano.
 class PantallaAsesor extends StatefulWidget {
-  const PantallaAsesor({super.key, this.ancla, required this.alLimpiarAncla});
+  const PantallaAsesor({super.key, this.ancla, required this.alLimpiarAncla, this.titulo});
   final String? ancla;
   final VoidCallback alLimpiarAncla;
+
+  /// Lo que va en la barra superior (en el inicio: el selector Ideas/Chat).
+  final Widget? titulo;
 
   @override
   State<PantallaAsesor> createState() => _PantallaAsesorState();
@@ -164,44 +163,8 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
         width: double.infinity,
         child: FilledButton.icon(
           onPressed: _pensando ? null : _sugerir,
-          icon: _pensando ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
-          label: Text(_pensando ? 'Pensando combinaciones…' : 'Sugerir conjuntos'),
-        ),
-      ),
-      const SizedBox(height: 8),
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: () => abrirMeSirve(context),
-          icon: const Icon(Icons.shopping_bag_outlined),
-          label: const Text('¿Me sirve esta prenda? (de compras)'),
-        ),
-      ),
-      const SizedBox(height: 8),
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: () => abrirLoQueFalta(context),
-          icon: const Icon(Icons.extension_outlined),
-          label: const Text('¿Qué le falta a mi armario?'),
-        ),
-      ),
-      const SizedBox(height: 8),
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: () => abrirVotaciones(context),
-          icon: const Icon(Icons.how_to_vote_outlined),
-          label: const Text('¿Cuál me pongo? (votan tus amigos)'),
-        ),
-      ),
-      const SizedBox(height: 8),
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: () => abrirMaletas(context),
-          icon: const Icon(Icons.luggage_outlined),
-          label: const Text('Maleta inteligente (viajes)'),
+          icon: _pensando ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.style_outlined),
+          label: Text(_pensando ? 'Combinando tu ropa…' : 'Proponme looks'),
         ),
       ),
       if (datos.perfil?.analisis == null)
@@ -275,17 +238,16 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Asesor de moda'),
+        title: widget.titulo ?? const Text('Asesor'),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, icon: Icon(Icons.auto_awesome), label: Text('IA')),
-                ButtonSegment(value: true, icon: Icon(Icons.touch_app_outlined), label: Text('A mano')),
-              ],
-              selected: {_manual},
-              onSelectionChanged: (s) => setState(() => _manual = s.first),
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              tooltip: _manual ? 'Que me proponga looks' : 'Armar un look a mano',
+              isSelected: _manual,
+              icon: const Icon(Icons.pan_tool_alt_outlined),
+              selectedIcon: const Icon(Icons.pan_tool_alt),
+              onPressed: () => setState(() => _manual = !_manual),
             ),
           ),
         ],

@@ -104,7 +104,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     final t = Theme.of(context);
     final correo = Supabase.instance.client.auth.currentUser?.email ?? '';
     final esDueno = Config.correoDueno.isNotEmpty && correo.toLowerCase() == Config.correoDueno.toLowerCase();
-    if (p == null) return Scaffold(appBar: AppBar(title: const Text('Perfil')), body: const Center(child: CircularProgressIndicator()));
+    if (p == null) return Scaffold(appBar: AppBar(title: const Text('Tu perfil')), body: const Center(child: CircularProgressIndicator()));
     _cargar(p);
 
     Widget seccion(String titulo, List<Widget> hijos) => Card(
@@ -249,14 +249,14 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       const SizedBox(height: 16),
       FilledButton.icon(
         onPressed: _analizando ? null : () => _analizar(p),
-        icon: _analizando ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
+        icon: _analizando ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.palette_outlined),
         label: Text(a == null ? 'Analizar mi estilo' : 'Actualizar análisis'),
       ),
     ]);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Perfil'),
+        title: const Text('Tu perfil'),
         actions: [
           IconButton(tooltip: 'Cerrar sesión', icon: const Icon(Icons.logout), onPressed: () => Supabase.instance.client.auth.signOut()),
         ],

@@ -225,7 +225,7 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
                         onPressed: _guardando ? null : _reintentarIA,
-                        icon: const Icon(Icons.auto_awesome),
+                        icon: const Icon(Icons.refresh_rounded),
                         label: Text('Actualizar ficha con las ${_extras.length + 1} fotos'),
                       ),
                     ),
@@ -524,7 +524,7 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
                   Navigator.of(context).pop();
                   widget.alArmarCon(p.id!);
                 },
-                icon: const Icon(Icons.auto_awesome),
+                icon: const Icon(Icons.style_outlined),
                 label: const Text('Armar conjuntos con esta prenda'),
               ),
               const SizedBox(height: 16),
@@ -536,7 +536,7 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
                   onPressed: _leyendo || _subiendoExtra ? null : _releerFicha,
                   icon: _leyendo
                       ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.auto_awesome),
+                      : const Icon(Icons.refresh_rounded),
                   label: Text(p.fotosExtra.isEmpty ? 'Volver a leer la ficha con IA' : 'Actualizar ficha con las ${p.fotosExtra.length + 1} fotos'),
                 ),
               ),

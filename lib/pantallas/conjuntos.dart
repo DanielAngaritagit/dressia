@@ -82,7 +82,7 @@ class PantallaConjuntos extends StatelessWidget {
     final t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text('Mis conjuntos · ${datos.conjuntos.length}'),
+        title: Text('Tus looks · ${datos.conjuntos.length}'),
         actions: [
           IconButton(
             tooltip: '¿Cuál me pongo? (votan tus amigos)',
@@ -136,7 +136,7 @@ class PantallaConjuntos extends StatelessWidget {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(children: [
                             Expanded(child: Text(c.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleSmall)),
-                            Icon(c.origen == 'ia' ? Icons.auto_awesome : Icons.touch_app_outlined, size: 16, color: t.colorScheme.primary,
+                            Icon(c.origen == 'ia' ? Icons.style_outlined : Icons.pan_tool_alt_outlined, size: 16, color: t.colorScheme.onSurfaceVariant,
                                 semanticLabel: c.origen == 'ia' ? 'Sugerido por la IA' : 'Armado a mano'),
                           ]),
                           Text(

@@ -17,7 +17,10 @@ const _sugerencias = [
 
 /// Chat con el estilista: preguntas libres respondidas con las prendas del propio armario.
 class PantallaEstilista extends StatefulWidget {
-  const PantallaEstilista({super.key});
+  const PantallaEstilista({super.key, this.titulo});
+
+  /// Lo que va en la barra superior (en el inicio: el selector Ideas/Chat).
+  final Widget? titulo;
 
   @override
   State<PantallaEstilista> createState() => _PantallaEstilistaState();
@@ -85,7 +88,7 @@ class _PantallaEstilistaState extends State<PantallaEstilista> {
     final t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tu estilista'),
+        title: widget.titulo ?? const Text('Tu estilista'),
         actions: [
           if (_mensajes.isNotEmpty)
             IconButton(

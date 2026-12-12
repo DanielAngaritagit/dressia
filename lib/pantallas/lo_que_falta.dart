@@ -135,7 +135,7 @@ class _PantallaLoQueFaltaState extends State<PantallaLoQueFalta> {
                 onPressed: _analizando ? null : _analizar,
                 icon: _analizando
                     ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.auto_awesome),
+                    : const Icon(Icons.insights_rounded),
                 label: Text(_analizando ? 'Revisando tu armario…' : 'Analizar mi armario'),
               ),
             ]),
