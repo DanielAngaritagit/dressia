@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../modelos.dart';
+import '../servicios/alta_prenda.dart';
 import '../servicios/ia.dart';
 import '../servicios/imagenes.dart';
 import '../servicios/recorte.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
 import '../widgets/fotos_extra.dart';
+import 'lote.dart';
 
 /// Agregar prenda: foto → fondo eliminado en el dispositivo → ficha automática con IA → revisar y guardar.
 class PantallaNuevaPrenda extends StatefulWidget {
@@ -58,14 +60,11 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
         _paso = 'Quitando el fondo y reconociendo la prenda…';
       });
       // Fondo e IA en paralelo: la IA recibe una versión pequeña de la foto original.
-      _jpegIA = await Imagenes.jpeg(jpeg, lado: 768, calidad: 80);
-      final resultados = await Future.wait<Object?>([
-        quitarFondo(jpeg).then((png) async => png == null ? null : await Imagenes.pngRecorte(png)),
-        _clasificar([_jpegIA!, ..._extrasIA]),
-      ]);
+      _jpegIA = await fotoParaIA(jpeg);
+      final resultados = await Future.wait<Object?>([recorteDe(jpeg), completarFicha(_prenda, [_jpegIA!, ..._extrasIA])]);
       _recorte = resultados[0] as Uint8List?;
-      _aplicarFicha(resultados[1]);
-      await _medirColores();
+      _avisoIA = resultados[1] as String?;
+      if (_avisoIA == null) await medirColores(_prenda, _recorte);
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) avisar(context, 'No se pudo procesar la foto: $e', error: true);
@@ -74,38 +73,13 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
     }
   }
 
-  /// Devuelve la ficha (Map) o el error, sin lanzar: la prenda se puede guardar aunque la IA falle.
-  Future<Object?> _clasificar(List<Uint8List> jpegs) =>
-      ServicioIA.instancia.clasificar(jpegs).then<Object?>((f) => f, onError: (Object e) => e);
-
-  void _aplicarFicha(Object? ficha) {
-    if (ficha is Map<String, dynamic>) {
-      _prenda.aplicarFicha(ficha);
-      _avisoIA = null;
-    } else {
-      _avisoIA = ficha is ErrorIA ? ficha.mensaje : 'No se pudo reconocer la prenda; completa la ficha a mano.';
-    }
-  }
-
-  /// Corrige los hex de la IA con los colores medidos en la prenda recortada (sin fondo).
-  Future<void> _medirColores() async {
-    if (_recorte == null || _avisoIA != null || _prenda.coloresHex.isEmpty) return;
-    try {
-      final medidos = await Imagenes.coloresDominantes(_recorte!);
-      _prenda.coloresHex = Imagenes.ajustarColores(_prenda.coloresHex, medidos);
-    } catch (_) {
-      // Si falla la medición se conservan los colores de la IA.
-    }
-  }
-
   /// Vuelve a pedir la ficha a la IA con la misma foto (útil si Google estaba saturado).
   Future<void> _reintentarIA() async {
     if (_jpegIA == null) return;
     setState(() => _paso = 'Consultando de nuevo a la IA…');
-    final ficha = await _clasificar([_jpegIA!, ..._extrasIA]);
+    _avisoIA = await completarFicha(_prenda, [_jpegIA!, ..._extrasIA]);
     if (!mounted) return;
-    _aplicarFicha(ficha);
-    await _medirColores();
+    if (_avisoIA == null) await medirColores(_prenda, _recorte);
     if (!mounted) return;
     setState(() => _paso = null);
     if (_avisoIA == null) avisar(context, 'Ficha completada por la IA.');
@@ -114,7 +88,7 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   Future<void> _agregarExtra() async {
     final jpeg = await elegirFotoExtra(context);
     if (jpeg == null || !mounted) return;
-    final paraIA = await Imagenes.jpeg(jpeg, lado: 768, calidad: 80);
+    final paraIA = await fotoParaIA(jpeg);
     setState(() {
       _extras.add(jpeg);
       _extrasIA.add(paraIA);
@@ -129,35 +103,30 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   Future<void> _guardar() async {
     if (_original == null) return;
     setState(() => _guardando = true);
-    final repo = Repositorio.instancia;
-    final subidas = <String>[];
     try {
-      _prenda.foto = await repo.subirFoto(_original!, carpeta: 'prendas', extension: 'jpg');
-      subidas.add(_prenda.foto);
-      if (_recorte != null) {
-        _prenda.fotoRecorte = await repo.subirFoto(_recorte!, carpeta: 'prendas', extension: 'png');
-        subidas.add(_prenda.fotoRecorte!);
-      }
-      await repo.crearMiniatura(_prenda, _recorte ?? _original!);
-      subidas.add(_prenda.miniatura!);
-      _prenda.fotosExtra = [];
-      for (final e in _extras) {
-        final ruta = await repo.subirFoto(e, carpeta: 'prendas', extension: 'jpg');
-        subidas.add(ruta);
-        _prenda.fotosExtra = [..._prenda.fotosExtra, ruta];
-      }
-      await repo.crearPrenda(_prenda);
+      await guardarPrendaNueva(_prenda, original: _original!, recorte: _recorte, extras: _extras);
       if (!mounted) return;
       avisar(context, '«${_prenda.titulo}» quedó en tu armario.');
       Navigator.of(context).pop();
-    } catch (e) {
-      for (final r in subidas) {
-        repo.borrarFoto(r).ignore(); // no dejar fotos huérfanas si falló el registro
-      }
+    } catch (_) {
       if (mounted) avisar(context, 'No se pudo guardar. Revisa tu conexión.', error: true);
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
+  }
+
+  /// Varias fotos de la galería → pantalla de lote.
+  Future<void> _elegirVarias() async {
+    final fotos = await ImagePicker().pickMultiImage(maxWidth: 2048, maxHeight: 2048, imageQuality: 92, limit: maxLote);
+    if (fotos.isEmpty || !mounted) return;
+    if (fotos.length == 1) {
+      await _procesar(await fotos.first.readAsBytes());
+      return;
+    }
+    final bytes = await Future.wait(fotos.take(maxLote).map((x) => x.readAsBytes()));
+    if (!mounted) return;
+    if (fotos.length > maxLote) avisar(context, 'Tomé las primeras $maxLote fotos (máximo por tanda).');
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PantallaLote(fotos: bytes)));
   }
 
   @override
@@ -214,6 +183,16 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
               ),
             ),
           ]);
+          final varias = _original == null && _paso == null
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: TextButton.icon(
+                    onPressed: _elegirVarias,
+                    icon: const Icon(Icons.collections_outlined),
+                    label: const Text('Agregar varias a la vez (desde la galería)'),
+                  ),
+                )
+              : const SizedBox.shrink();
           final formulario = _original == null || _paso != null
               ? const SizedBox.shrink()
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -266,11 +245,11 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
                 constraints: const BoxConstraints(maxWidth: 1000),
                 child: ancho
                     ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(child: Column(children: [vista, const SizedBox(height: 12), botones])),
+                        Expanded(child: Column(children: [vista, const SizedBox(height: 12), botones, varias])),
                         const SizedBox(width: 24),
                         Expanded(child: formulario),
                       ])
-                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [vista, const SizedBox(height: 12), botones, const SizedBox(height: 16), formulario]),
+                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [vista, const SizedBox(height: 12), botones, varias, const SizedBox(height: 16), formulario]),
               ),
             ),
           );
