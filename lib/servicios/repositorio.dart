@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -14,6 +15,26 @@ class Repositorio {
   String get uid => _db.auth.currentUser!.id;
   static const _bucket = 'armario';
 
+  /// Avisa qué tabla cambió desde ESTE dispositivo, para releerla al instante sin esperar a Realtime
+  /// (Realtime tarda y, con el filtro por usuario, ni siquiera avisa los borrados).
+  final _cambios = StreamController<String>.broadcast();
+  Stream<String> get cambios => _cambios.stream;
+  Future<void> _hecho(String tabla, Future<void> escritura) async {
+    await escritura;
+    _cambios.add(tabla);
+  }
+
+  Future<List<Prenda>> leerPrendas() async =>
+      (await _db.from('prendas').select().eq('usuario', uid).order('creado', ascending: false)).map(Prenda.desdeMapa).toList();
+
+  Future<List<Conjunto>> leerConjuntos() async =>
+      (await _db.from('conjuntos').select().eq('usuario', uid).order('creado', ascending: false)).map(Conjunto.desdeMapa).toList();
+
+  Future<Perfil?> leerPerfil() async {
+    final fila = await _db.from('perfiles').select().eq('id', uid).maybeSingle();
+    return fila == null ? null : Perfil.desdeMapa(fila);
+  }
+
   // ---------------------------------------------------------------- Prendas
   Stream<List<Prenda>> prendas() => _db
       .from('prendas')
@@ -22,20 +43,22 @@ class Repositorio {
       .order('creado', ascending: false)
       .map((filas) => filas.map(Prenda.desdeMapa).toList());
 
-  Future<void> crearPrenda(Prenda p) => _db.from('prendas').insert(p.aMapa());
+  Future<void> crearPrenda(Prenda p) => _hecho('prendas', _db.from('prendas').insert(p.aMapa()));
 
-  Future<void> actualizarPrenda(Prenda p) => _db.from('prendas').update(p.aMapa()).eq('id', p.id!);
+  Future<void> actualizarPrenda(Prenda p) => _hecho('prendas', _db.from('prendas').update(p.aMapa()).eq('id', p.id!));
 
   /// Guarda sólo la foto sin fondo de una prenda ya creada.
-  Future<void> guardarRecorte(Prenda p) => _db.from('prendas').update({'foto_recorte': p.fotoRecorte}).eq('id', p.id!);
+  Future<void> guardarRecorte(Prenda p) =>
+      _hecho('prendas', _db.from('prendas').update({'foto_recorte': p.fotoRecorte}).eq('id', p.id!));
 
   /// Guarda sólo la lista de fotos extra (se sube/borra al momento, sin esperar «Guardar cambios»).
-  Future<void> guardarFotosExtra(Prenda p) => _db.from('prendas').update({'fotos_extra': p.fotosExtra}).eq('id', p.id!);
+  Future<void> guardarFotosExtra(Prenda p) =>
+      _hecho('prendas', _db.from('prendas').update({'fotos_extra': p.fotosExtra}).eq('id', p.id!));
 
   Future<void> eliminarPrenda(Prenda p) async {
-    await _db.from('prendas').delete().eq('id', p.id!);
+    await _hecho('prendas', _db.from('prendas').delete().eq('id', p.id!));
     final rutas = [p.foto, if (p.fotoRecorte != null) p.fotoRecorte!, ...p.fotosExtra];
-    await _db.storage.from(_bucket).remove(rutas);
+    _db.storage.from(_bucket).remove(rutas).ignore(); // las fotos se borran en segundo plano
   }
 
   // ---------------------------------------------------------------- Conjuntos
@@ -46,13 +69,14 @@ class Repositorio {
       .order('creado', ascending: false)
       .map((filas) => filas.map(Conjunto.desdeMapa).toList());
 
-  Future<void> guardarConjunto(Conjunto c) => c.id == null
-      ? _db.from('conjuntos').insert(c.aMapa())
-      : _db.from('conjuntos').update(c.aMapa()).eq('id', c.id!);
+  Future<void> guardarConjunto(Conjunto c) => _hecho(
+        'conjuntos',
+        c.id == null ? _db.from('conjuntos').insert(c.aMapa()) : _db.from('conjuntos').update(c.aMapa()).eq('id', c.id!),
+      );
 
   Future<void> eliminarConjunto(Conjunto c) async {
-    await _db.from('conjuntos').delete().eq('id', c.id!);
-    if (c.pruebaFoto != null) await _db.storage.from(_bucket).remove([c.pruebaFoto!]);
+    await _hecho('conjuntos', _db.from('conjuntos').delete().eq('id', c.id!));
+    if (c.pruebaFoto != null) _db.storage.from(_bucket).remove([c.pruebaFoto!]).ignore();
   }
 
   /// Anota si una propuesta del asesor te gustó o no (el asesor evita repetir lo descartado).
@@ -64,6 +88,7 @@ class Repositorio {
     for (final p in armario.where((p) => c.prendas.contains(p.id))) {
       await _db.from('prendas').update({'veces_usada': p.vecesUsada + 1}).eq('id', p.id!);
     }
+    _cambios.add('prendas');
   }
 
   // ---------------------------------------------------------------- Perfil
@@ -73,7 +98,7 @@ class Repositorio {
       .eq('id', uid)
       .map((filas) => filas.isEmpty ? null : Perfil.desdeMapa(filas.first));
 
-  Future<void> guardarPerfil(Perfil p) => _db.from('perfiles').update(p.aMapa()).eq('id', uid);
+  Future<void> guardarPerfil(Perfil p) => _hecho('perfiles', _db.from('perfiles').update(p.aMapa()).eq('id', uid));
 
   // ---------------------------------------------------------------- Fotos (bucket privado)
   final _urls = <String, (String, DateTime)>{};

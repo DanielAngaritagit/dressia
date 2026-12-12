@@ -13,7 +13,28 @@ class DatosArmario extends ChangeNotifier {
       r.prendas().listen((v) => _cambiar(() => prendas = v), onError: _error),
       r.conjuntos().listen((v) => _cambiar(() => conjuntos = v), onError: _error),
       r.perfil().listen((v) => _cambiar(() => perfil = v), onError: _error),
+      // Lo que cambia desde este dispositivo se relee al instante.
+      r.cambios.listen(_releer),
     ];
+  }
+
+  Future<void> _releer(String tabla) async {
+    final r = Repositorio.instancia;
+    try {
+      switch (tabla) {
+        case 'prendas':
+          final v = await r.leerPrendas();
+          _cambiar(() => prendas = v);
+        case 'conjuntos':
+          final v = await r.leerConjuntos();
+          _cambiar(() => conjuntos = v);
+        case 'perfiles':
+          final v = await r.leerPerfil();
+          _cambiar(() => perfil = v);
+      }
+    } catch (_) {
+      // Sin conexión: Realtime lo pondrá al día cuando vuelva.
+    }
   }
 
   List<Prenda> prendas = [];
