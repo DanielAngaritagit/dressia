@@ -9,6 +9,7 @@ import '../servicios/ia.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
 import '../widgets/verme.dart';
+import 'me_sirve.dart';
 
 const _ocasiones = ['Día a día', 'Trabajo', 'Universidad', 'Cita', 'Fiesta', 'Evento formal', 'Deporte', 'Viaje', 'Playa'];
 
@@ -162,6 +163,15 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
           onPressed: _pensando ? null : _sugerir,
           icon: _pensando ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
           label: Text(_pensando ? 'Pensando combinaciones…' : 'Sugerir conjuntos'),
+        ),
+      ),
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () => abrirMeSirve(context),
+          icon: const Icon(Icons.shopping_bag_outlined),
+          label: const Text('¿Me sirve esta prenda? (de compras)'),
         ),
       ),
       if (datos.perfil?.analisis == null)

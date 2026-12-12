@@ -13,7 +13,10 @@ import '../widgets/fotos_extra.dart';
 
 /// Agregar prenda: foto → fondo eliminado en el dispositivo → ficha automática con IA → revisar y guardar.
 class PantallaNuevaPrenda extends StatefulWidget {
-  const PantallaNuevaPrenda({super.key});
+  const PantallaNuevaPrenda({super.key, this.fotoInicial});
+
+  /// Foto ya tomada (p. ej. desde «¿Me sirve esta prenda?»): se procesa al abrir.
+  final Uint8List? fotoInicial;
 
   @override
   State<PantallaNuevaPrenda> createState() => _PantallaNuevaPrendaState();
@@ -28,10 +31,20 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   String? _avisoIA;
   bool _guardando = false;
 
+  @override
+  void initState() {
+    super.initState();
+    final foto = widget.fotoInicial;
+    if (foto != null) WidgetsBinding.instance.addPostFrameCallback((_) => _procesar(foto));
+  }
+
   Future<void> _elegir(ImageSource fuente) async {
     final x = await ImagePicker().pickImage(source: fuente, maxWidth: 2048, maxHeight: 2048, imageQuality: 92);
     if (x == null) return;
-    final bytes = await x.readAsBytes();
+    await _procesar(await x.readAsBytes());
+  }
+
+  Future<void> _procesar(Uint8List bytes) async {
     setState(() {
       _original = null;
       _recorte = null;

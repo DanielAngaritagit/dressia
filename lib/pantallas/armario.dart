@@ -6,6 +6,7 @@ import '../servicios/recorte.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/conjunto_hoy.dart';
 import '../widgets/comunes.dart';
+import 'me_sirve.dart';
 import 'prenda.dart';
 
 /// Cuadrícula del armario con filtros por categoría, búsqueda y favoritas.
@@ -139,6 +140,11 @@ class _PantallaArmarioState extends State<PantallaArmario> {
       appBar: AppBar(
         title: Text('Mi armario · ${datos.prendas.length}'),
         actions: [
+          IconButton(
+            tooltip: '¿Me sirve esta prenda? (de compras)',
+            icon: const Icon(Icons.shopping_bag_outlined),
+            onPressed: () => abrirMeSirve(context),
+          ),
           IconButton(
             tooltip: _soloFavoritas ? 'Ver todas' : 'Sólo favoritas',
             isSelected: _soloFavoritas,

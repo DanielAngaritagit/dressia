@@ -47,11 +47,18 @@ export async function climaDe(ciudad: string | null | undefined): Promise<Clima 
 }
 
 /** Reúne todo lo que la IA necesita saber del usuario. */
-export async function contextoDe(supabase: SupabaseClient, uid: string, opciones: { clima?: boolean } = {}): Promise<Contexto> {
+export async function contextoDe(
+  supabase: SupabaseClient,
+  uid: string,
+  opciones: { clima?: boolean; todas?: boolean } = {},
+): Promise<Contexto> {
+  let consultaPrendas = supabase.from("prendas")
+    .select("id, categoria, subcategoria, nombre, colores, patron, estilos, formalidad, temporadas, material, ajuste, veces_usada, favorita")
+    .eq("usuario", uid);
+  // Para sugerir sólo cuenta lo disponible (no lo que está en el cesto o prestado); `todas` = todo lo que posee.
+  if (!opciones.todas) consultaPrendas = consultaPrendas.eq("estado", "disponible");
   const [prendasR, perfilR, conjuntosR, valoracionesR] = await Promise.all([
-    supabase.from("prendas")
-      .select("id, categoria, subcategoria, nombre, colores, patron, estilos, formalidad, temporadas, material, ajuste, veces_usada, favorita")
-      .eq("usuario", uid).eq("estado", "disponible").limit(300), // lo que está en el cesto o prestado no se sugiere
+    consultaPrendas.limit(300),
     supabase.from("perfiles").select("altura_cm, peso_kg, edad, genero, estilos, analisis, ciudad").eq("id", uid).single(),
     supabase.from("conjuntos").select("prendas").eq("usuario", uid).order("creado", { ascending: false }).limit(30),
     supabase.from("valoraciones").select("prendas, gusta").eq("usuario", uid).eq("gusta", false)
@@ -73,7 +80,10 @@ export async function contextoDe(supabase: SupabaseClient, uid: string, opciones
   const aCodigos = (filas: { prendas: string[] }[] | null) =>
     (filas ?? []).map((f) => f.prendas.map((id) => codigo.get(id)).filter((c): c is string => !!c)).filter((l) => l.length > 0);
 
-  const perfil = perfilR.data ?? {};
+  const perfil = (perfilR.data ?? {}) as {
+    altura_cm?: number; peso_kg?: number; edad?: number; genero?: string; estilos?: string[];
+    analisis?: Record<string, unknown>; ciudad?: string;
+  };
   const analisis = (perfil as { analisis?: Record<string, unknown> }).analisis ?? null;
   const persona: Record<string, unknown> = {
     altura_cm: perfil.altura_cm, peso_kg: perfil.peso_kg, edad: perfil.edad, genero: perfil.genero,

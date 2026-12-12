@@ -1,5 +1,6 @@
 import 'package:image/image.dart' as img;
 import 'package:armario/modelos.dart';
+import 'package:armario/servicios/ia.dart';
 import 'package:armario/servicios/imagenes.dart';
 import 'package:armario/servicios/instruccion.dart';
 import 'package:flutter/material.dart';
@@ -84,5 +85,24 @@ void main() {
     final m2 = await Imagenes.miniatura(img.encodeJpg(sinAlfa));
     expect(m2.extension, 'jpg');
     expect(img.decodeImage(m2.bytes)!.height, 420);
+  });
+
+  test('¿Me sirve?: lee la respuesta del servidor y tolera campos faltantes', () {
+    final a = AnalisisCompra.desdeMapa({
+      'prenda': {'nombre': 'Chaqueta verde oliva', 'categoria': 'abrigo'},
+      'veredicto': 'comprala',
+      'puntaje': 8,
+      'resumen': 'Suma mucho a tu armario.',
+      'razones': ['Combina con 7 prendas'],
+      'combina_con': ['a', 'b'],
+      'conjuntos': [
+        {'nombre': 'Casual', 'explicacion': 'Neutros', 'prendas': ['a', 'b']},
+      ],
+    });
+    expect(a.categoria, Categoria.abrigo);
+    expect(a.puntaje, 8);
+    expect(a.parecidas, isEmpty);
+    expect(a.conjuntos.single.prendas, ['a', 'b']);
+    expect(AnalisisCompra.desdeMapa({}).veredicto, 'piensalo');
   });
 }

@@ -37,6 +37,15 @@ class ServicioIA {
         'imagenes': [for (final j in jpegs.take(4)) 'data:image/jpeg;base64,${base64Encode(j)}'],
       });
 
+  /// «¿Me sirve esta prenda?»: veredicto de compra comparando la foto con el armario y la colorimetría.
+  Future<AnalisisCompra> meSirve(Uint8List jpeg, {String? precio}) async {
+    final r = await _llamar('me-sirve', {
+      'imagen': 'data:image/jpeg;base64,${base64Encode(jpeg)}',
+      if (precio != null && precio.trim().isNotEmpty) 'precio': precio.trim(),
+    });
+    return AnalisisCompra.desdeMapa(r);
+  }
+
   /// Análisis de estilo personal; la foto es opcional.
   Future<Map<String, dynamic>> analizarPerfil(Uint8List? jpegCuerpo) => _llamar('analizar-perfil', {
         if (jpegCuerpo != null) 'imagen': 'data:image/jpeg;base64,${base64Encode(jpegCuerpo)}',
@@ -85,4 +94,52 @@ class RespuestaEstilista {
   final String texto;
   final List<String> prendas;
   final Conjunto? conjunto;
+}
+
+/// Resultado de «¿Me sirve esta prenda?».
+class AnalisisCompra {
+  AnalisisCompra({
+    required this.nombre,
+    required this.categoria,
+    required this.veredicto,
+    required this.puntaje,
+    required this.resumen,
+    required this.razones,
+    required this.leFavorece,
+    required this.parecidas,
+    required this.combinaCon,
+    required this.conjuntos,
+  });
+
+  final String nombre;
+  final Categoria categoria;
+  final String veredicto; // comprala | piensalo | no_la_necesitas
+  final int puntaje; // 1–10
+  final String resumen, leFavorece;
+  final List<String> razones, parecidas, combinaCon; // ids de prendas del armario
+  final List<({String nombre, String explicacion, List<String> prendas})> conjuntos; // sin contar la prenda nueva
+
+  factory AnalisisCompra.desdeMapa(Map<String, dynamic> m) {
+    List<String> lista(Object? v) => (v as List? ?? const []).map((e) => e.toString()).toList();
+    final p = Map<String, dynamic>.from(m['prenda'] as Map? ?? const {});
+    return AnalisisCompra(
+      nombre: p['nombre']?.toString() ?? 'Prenda',
+      categoria: Categoria.de(p['categoria'] as String?),
+      veredicto: m['veredicto']?.toString() ?? 'piensalo',
+      puntaje: (m['puntaje'] as num?)?.toInt() ?? 5,
+      resumen: m['resumen']?.toString() ?? '',
+      razones: lista(m['razones']),
+      leFavorece: m['le_favorece']?.toString() ?? '',
+      parecidas: lista(m['parecidas']),
+      combinaCon: lista(m['combina_con']),
+      conjuntos: [
+        for (final c in (m['conjuntos'] as List? ?? const []))
+          (
+            nombre: (c as Map)['nombre']?.toString() ?? 'Conjunto',
+            explicacion: c['explicacion']?.toString() ?? '',
+            prendas: lista(c['prendas']),
+          ),
+      ],
+    );
+  }
 }
