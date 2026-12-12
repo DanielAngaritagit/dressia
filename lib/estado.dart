@@ -19,6 +19,7 @@ class DatosArmario extends ChangeNotifier {
       }, onError: _error),
       r.conjuntos().listen((v) => _cambiar(() => conjuntos = v), onError: _error),
       r.perfil().listen((v) => _cambiar(() => perfil = v), onError: _error),
+      r.usos().listen((v) => _cambiar(() => usos = v), onError: (_) {}),
       // Lo que cambia desde este dispositivo se relee al instante.
       r.cambios.listen(_releer),
     ];
@@ -34,6 +35,9 @@ class DatosArmario extends ChangeNotifier {
         case 'conjuntos':
           final v = await r.leerConjuntos();
           _cambiar(() => conjuntos = v);
+        case 'usos':
+          final v = await r.leerUsos();
+          _cambiar(() => usos = v);
         case 'perfiles':
           final v = await r.leerPerfil();
           _cambiar(() => perfil = v);
@@ -46,6 +50,7 @@ class DatosArmario extends ChangeNotifier {
   List<Prenda> prendas = [];
   List<Conjunto> conjuntos = [];
   Perfil? perfil;
+  List<Uso> usos = []; // historial, del más reciente al más antiguo
   bool cargado = false;
   String? error;
   late final List<StreamSubscription<dynamic>> _subs;
@@ -54,6 +59,14 @@ class DatosArmario extends ChangeNotifier {
   Prenda? prendaPorId(String id) {
     for (final p in prendas) {
       if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  /// Última vez que usaste este look (mismo conjunto o mismas prendas), o null si nunca.
+  Uso? ultimoUso({String? conjuntoId, required List<String> prendas}) {
+    for (final u in usos) {
+      if (u.mismoQue(conjuntoId: conjuntoId, prendasLook: prendas)) return u;
     }
     return null;
   }

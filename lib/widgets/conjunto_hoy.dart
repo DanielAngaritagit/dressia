@@ -9,6 +9,7 @@ import '../servicios/ia.dart';
 import '../servicios/repositorio.dart';
 import 'comunes.dart';
 import 'verme.dart';
+import '../pantallas/historial.dart';
 
 /// «Tu conjunto de hoy»: una propuesta al día según el clima real de tu ciudad.
 /// Se pide a la IA una sola vez al día y queda guardada en el dispositivo (cuida la cuota gratis).
@@ -99,11 +100,14 @@ class _TarjetaConjuntoHoyState extends State<TarjetaConjuntoHoy> {
     }
   }
 
-  Future<void> _meLoPongo(List<Prenda> armario) async {
+  /// Primero se anota en el historial (el usuario puede cancelar); luego queda guardado en sus conjuntos.
+  Future<void> _meLoPongo() async {
     final c = _conjunto!;
+    if (!await registrarLook(context, prendas: c.prendas, nombre: c.nombre)) return;
+    setState(() => _usado = true);
+    await _guardarLocal();
     try {
-      final repo = Repositorio.instancia;
-      await repo.guardarConjunto(Conjunto(
+      await Repositorio.instancia.guardarConjunto(Conjunto(
         nombre: c.nombre,
         prendas: c.prendas,
         explicacion: c.explicacion,
@@ -111,12 +115,8 @@ class _TarjetaConjuntoHoyState extends State<TarjetaConjuntoHoy> {
         origen: 'ia',
         pruebaFoto: c.pruebaFoto,
       ));
-      await repo.marcarUsado(c, armario);
-      setState(() => _usado = true);
-      await _guardarLocal();
-      if (mounted) avisar(context, '¡Anotado! Quedó en tus conjuntos y contó como uso de cada prenda.');
     } catch (_) {
-      if (mounted) avisar(context, 'No se pudo guardar. Revisa tu conexión.', error: true);
+      if (mounted) avisar(context, 'Quedó en tu historial, pero no se pudo guardar en tus conjuntos.', error: true);
     }
   }
 
@@ -181,7 +181,7 @@ class _TarjetaConjuntoHoyState extends State<TarjetaConjuntoHoy> {
         Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           _usado
               ? Chip(avatar: const Icon(Icons.check, size: 18), label: const Text('Te lo pusiste hoy'), visualDensity: VisualDensity.compact)
-              : FilledButton.tonalIcon(onPressed: () => _meLoPongo(datos.prendas), icon: const Icon(Icons.check), label: const Text('Me lo pongo')),
+              : FilledButton.tonalIcon(onPressed: _meLoPongo, icon: const Icon(Icons.check), label: const Text('Me lo pongo')),
           TextButton.icon(onPressed: _pedir, icon: const Icon(Icons.refresh, size: 18), label: const Text('Otro')),
           TextButton.icon(
             onPressed: () => abrirVerme(context, c),

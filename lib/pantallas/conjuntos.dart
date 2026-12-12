@@ -5,6 +5,7 @@ import '../modelos.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
 import '../widgets/verme.dart';
+import 'historial.dart';
 
 /// Conjuntos guardados (de la IA o armados a mano).
 class PantallaConjuntos extends StatelessWidget {
@@ -22,7 +23,15 @@ class PantallaConjuntos extends StatelessWidget {
           subtitle: const Text('Pídesela a Gemini o ChatGPT con tus fotos'),
           onTap: () => Navigator.pop(context, 'verme'),
         ),
-        ListTile(leading: const Icon(Icons.today_outlined), title: const Text('Lo usé hoy'), onTap: () => Navigator.pop(context, 'usar')),
+        ListTile(
+          leading: const Icon(Icons.today_outlined),
+          title: const Text('Me lo puse'),
+          subtitle: Text(() {
+            final u = datos.ultimoUso(conjuntoId: c.id, prendas: c.prendas);
+            return u == null ? 'Anotarlo en tu historial' : 'Última vez: ${haceCuanto(u.fecha)}${(u.con ?? '').isEmpty ? '' : ' · ${u.con}'}';
+          }()),
+          onTap: () => Navigator.pop(context, 'usar'),
+        ),
         ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Cambiar nombre'), onTap: () => Navigator.pop(context, 'nombre')),
         ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Eliminar'), onTap: () => Navigator.pop(context, 'eliminar')),
         const SizedBox(height: 12),
@@ -35,8 +44,7 @@ class PantallaConjuntos extends StatelessWidget {
         case 'verme':
           await abrirVerme(context, c);
         case 'usar':
-          await repo.marcarUsado(c, datos.prendas);
-          if (context.mounted) avisar(context, '¡Anotado! Así el asesor sabe qué usas más.');
+          await registrarLook(context, prendas: c.prendas, conjuntoId: c.id, nombre: c.nombre);
         case 'nombre':
           final control = TextEditingController(text: c.nombre);
           final nuevo = await showDialog<String>(
@@ -64,7 +72,16 @@ class PantallaConjuntos extends StatelessWidget {
     final datos = Armario.de(context);
     final t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text('Mis conjuntos · ${datos.conjuntos.length}')),
+      appBar: AppBar(
+        title: Text('Mis conjuntos · ${datos.conjuntos.length}'),
+        actions: [
+          IconButton(
+            tooltip: 'Lo que me puse (historial)',
+            icon: const Icon(Icons.calendar_month_outlined),
+            onPressed: () => abrirHistorial(context),
+          ),
+        ],
+      ),
       body: datos.conjuntos.isEmpty
           ? const Vacio(
               icono: Icons.style_outlined,
@@ -108,7 +125,18 @@ class PantallaConjuntos extends StatelessWidget {
                             Icon(c.origen == 'ia' ? Icons.auto_awesome : Icons.touch_app_outlined, size: 16, color: t.colorScheme.primary,
                                 semanticLabel: c.origen == 'ia' ? 'Sugerido por la IA' : 'Armado a mano'),
                           ]),
-                          if (c.ocasion != null) Text(c.ocasion!, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                          Text(
+                            [
+                              ?c.ocasion,
+                              () {
+                                final u = datos.ultimoUso(conjuntoId: c.id, prendas: c.prendas);
+                                return u == null ? 'Sin usar' : 'Usado ${haceCuanto(u.fecha)}';
+                              }(),
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                          ),
                         ]),
                       ),
                     ]),

@@ -105,4 +105,17 @@ void main() {
     expect(a.conjuntos.single.prendas, ['a', 'b']);
     expect(AnalisisCompra.desdeMapa({}).veredicto, 'piensalo');
   });
+
+  test('historial: reconoce el mismo look y dice hace cuánto', () {
+    final u = Uso(fecha: DateTime(2026, 12, 1), prendas: ['a', 'b', 'c'], conjunto: 'k1');
+    expect(u.mismoQue(conjuntoId: 'k1', prendasLook: ['x']), isTrue);
+    expect(u.mismoQue(prendasLook: ['c', 'b', 'a']), isTrue);
+    expect(u.mismoQue(prendasLook: ['a', 'b']), isFalse);
+    expect(Uso.desdeMapa({'id': 3, 'fecha': '2026-12-01', 'prendas': ['a']}).aMapa()['fecha'], '2026-12-01');
+    final hoy = DateTime.now();
+    expect(haceCuanto(hoy), 'hoy');
+    expect(haceCuanto(hoy.subtract(const Duration(days: 1))), 'ayer');
+    expect(haceCuanto(hoy.subtract(const Duration(days: 5))), 'hace 5 días');
+    expect(haceCuanto(hoy.subtract(const Duration(days: 21))), 'hace 3 semanas');
+  });
 }

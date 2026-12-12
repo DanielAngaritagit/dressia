@@ -235,3 +235,49 @@ Color colorDeHex(String? hex) {
   final v = int.tryParse(h.length == 6 ? 'FF$h' : '', radix: 16);
   return v == null ? Colors.grey : Color(v);
 }
+
+/// Un look del historial: lo que te pusiste un día (y opcionalmente dónde o con quién).
+class Uso {
+  Uso({this.id, required this.fecha, required this.prendas, this.conjunto, this.nombre, this.con});
+
+  final int? id;
+  final DateTime fecha; // sólo la fecha (sin hora)
+  final List<String> prendas;
+  final String? conjunto, nombre, con;
+
+  factory Uso.desdeMapa(Map<String, dynamic> m) => Uso(
+        id: (m['id'] as num?)?.toInt(),
+        fecha: DateTime.parse(m['fecha'] as String),
+        prendas: _lista(m['prendas']),
+        conjunto: m['conjunto'] as String?,
+        nombre: m['nombre'] as String?,
+        con: m['con'] as String?,
+      );
+
+  Map<String, dynamic> aMapa() => {
+        'fecha': fechaIso(fecha),
+        'prendas': prendas,
+        'conjunto': conjunto,
+        'nombre': nombre,
+        'con': (con ?? '').trim().isEmpty ? null : con!.trim(),
+      };
+
+  /// ¿Es el mismo look? (mismo conjunto guardado o exactamente las mismas prendas)
+  bool mismoQue({String? conjuntoId, required List<String> prendasLook}) =>
+      (conjuntoId != null && conjunto == conjuntoId) ||
+      (prendas.length == prendasLook.length && prendas.toSet().containsAll(prendasLook));
+}
+
+String fechaIso(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+DateTime soloFecha(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// «hoy», «ayer», «hace 5 días», «hace 3 semanas»…
+String haceCuanto(DateTime fecha) {
+  final dias = soloFecha(DateTime.now()).difference(soloFecha(fecha)).inDays;
+  if (dias <= 0) return 'hoy';
+  if (dias == 1) return 'ayer';
+  if (dias < 14) return 'hace $dias días';
+  if (dias < 60) return 'hace ${dias ~/ 7} semanas';
+  return 'hace ${dias ~/ 30} meses';
+}

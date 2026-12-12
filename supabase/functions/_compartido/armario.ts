@@ -18,7 +18,7 @@ export interface Contexto {
   inventario: Record<string, unknown>[];
   persona: Record<string, unknown>;
   clima: Clima | null;
-  gustos: { guardados: string[][]; descartados: string[][] };
+  gustos: { guardados: string[][]; descartados: string[][]; usados_semana: string[][] };
 }
 
 /** Clima de hoy en la ciudad del perfil (Open-Meteo: gratis y sin clave). null si no se puede. */
@@ -57,12 +57,15 @@ export async function contextoDe(
     .eq("usuario", uid);
   // Para sugerir sólo cuenta lo disponible (no lo que está en el cesto o prestado); `todas` = todo lo que posee.
   if (!opciones.todas) consultaPrendas = consultaPrendas.eq("estado", "disponible");
-  const [prendasR, perfilR, conjuntosR, valoracionesR] = await Promise.all([
+  const haceUnaSemana = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+  const [prendasR, perfilR, conjuntosR, valoracionesR, usosR] = await Promise.all([
     consultaPrendas.limit(300),
     supabase.from("perfiles").select("altura_cm, peso_kg, edad, genero, estilos, analisis, ciudad").eq("id", uid).single(),
     supabase.from("conjuntos").select("prendas").eq("usuario", uid).order("creado", { ascending: false }).limit(30),
     supabase.from("valoraciones").select("prendas, gusta").eq("usuario", uid).eq("gusta", false)
       .order("creado", { ascending: false }).limit(40),
+    // Lo que se puso esta semana (historial): para no repetirlo
+    supabase.from("usos").select("prendas").eq("usuario", uid).gte("fecha", haceUnaSemana).limit(30),
   ]);
   if (prendasR.error) throw new Error(prendasR.error.message);
 
@@ -106,7 +109,11 @@ export async function contextoDe(
     inventario,
     persona,
     clima: opciones.clima ? await climaDe((perfil as { ciudad?: string }).ciudad) : null,
-    gustos: { guardados: aCodigos(conjuntosR.data), descartados: aCodigos(valoracionesR.data) },
+    gustos: {
+      guardados: aCodigos(conjuntosR.data),
+      descartados: aCodigos(valoracionesR.data),
+      usados_semana: aCodigos(usosR.data),
+    },
   };
 }
 

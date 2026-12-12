@@ -129,13 +129,43 @@ class Repositorio {
   Future<void> valorar(List<String> prendas, {required bool gusta, String? ocasion}) =>
       _db.from('valoraciones').insert({'prendas': prendas, 'gusta': gusta, 'ocasion': ocasion});
 
-  /// Al "usar" un conjunto, cada prenda suma un uso (sirve para sugerir lo que menos usas).
-  Future<void> marcarUsado(Conjunto c, List<Prenda> armario) async {
-    for (final p in armario.where((p) => c.prendas.contains(p.id))) {
-      await _db.from('prendas').update({'veces_usada': p.vecesUsada + 1}).eq('id', p.id!);
+  // ---------------------------------------------------------------- Historial (lo que te pusiste)
+  Stream<List<Uso>> usos() => _db
+      .from('usos')
+      .stream(primaryKey: ['id'])
+      .eq('usuario', uid)
+      .order('fecha', ascending: false)
+      .map((filas) => filas.map(Uso.desdeMapa).toList());
+
+  Future<List<Uso>> leerUsos() async =>
+      (await _db.from('usos').select().eq('usuario', uid).order('fecha', ascending: false).limit(1000)).map(Uso.desdeMapa).toList();
+
+  /// Registra un look en el historial y suma un uso a cada prenda (sirve para sugerir lo que menos usas).
+  Future<void> registrarUso(Uso u, List<Prenda> armario) async {
+    await _db.from('usos').insert(u.aMapa());
+    await _sumarUsos(u.prendas, armario, 1);
+    _cambios.add('usos');
+  }
+
+  /// Borra un look del historial y descuenta ese uso de cada prenda.
+  Future<void> eliminarUso(Uso u, List<Prenda> armario) async {
+    await _db.from('usos').delete().eq('id', u.id!);
+    await _sumarUsos(u.prendas, armario, -1);
+    _cambios.add('usos');
+  }
+
+  Future<void> _sumarUsos(List<String> ids, List<Prenda> armario, int delta) async {
+    for (final p in armario.where((p) => ids.contains(p.id))) {
+      await _db.from('prendas').update({'veces_usada': (p.vecesUsada + delta).clamp(0, 1 << 30)}).eq('id', p.id!);
     }
     _cambios.add('prendas');
   }
+
+  /// Al "usar" un conjunto: queda en el historial de hoy y cada prenda suma un uso.
+  Future<void> marcarUsado(Conjunto c, List<Prenda> armario, {String? con, DateTime? fecha}) => registrarUso(
+        Uso(fecha: soloFecha(fecha ?? DateTime.now()), prendas: c.prendas, conjunto: c.id, nombre: c.nombre, con: con),
+        armario,
+      );
 
   // ---------------------------------------------------------------- Perfil
   Stream<Perfil?> perfil() => _db

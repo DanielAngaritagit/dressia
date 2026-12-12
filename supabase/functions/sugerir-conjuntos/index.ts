@@ -60,6 +60,7 @@ servir(async (req) => {
       "prioriza colores de su paleta y evita los de 'colores_evitar' cerca de la cara. " +
       "4) Proporciones: si la parte de arriba es holgada, la de abajo más ajustada y viceversa; aprovecha las siluetas que le favorecen. " +
       "5) Variedad: no repitas conjuntos de 'ya_guardados' ni combines de nuevo las prendas de 'descartados'; " +
+      "evita repetir looks de 'usados_esta_semana' (lo que se puso en los últimos 7 días) y, si el armario lo permite, no juntes de nuevo varias prendas de un mismo look reciente; " +
       "a igual calidad, prefiere prendas con pocos 'usos' para que rote su armario. " +
       "6) Joyería y accesorios son opcionales; los metales deben coincidir con los que le favorecen. " +
       "Escribe en español neutro, con calidez y sin juzgar el cuerpo.",
@@ -71,6 +72,7 @@ servir(async (req) => {
       persona: ctx.persona,
       ya_guardados: ctx.gustos.guardados,
       descartados: ctx.gustos.descartados,
+      usados_esta_semana: ctx.gustos.usados_semana,
       inventario: ctx.inventario,
     }),
     esquema,
