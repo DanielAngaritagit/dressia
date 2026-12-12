@@ -118,4 +118,24 @@ void main() {
     expect(haceCuanto(hoy.subtract(const Duration(days: 5))), 'hace 5 días');
     expect(haceCuanto(hoy.subtract(const Duration(days: 21))), 'hace 3 semanas');
   });
+
+  test('lo que me falta: lee piezas y sobrantes con valores por defecto', () {
+    final a = AnalisisArmario.desdeMapa({
+      'resumen': 'Mucho casual oscuro.',
+      'fortalezas': ['Buenos básicos'],
+      'faltan': [
+        {'nombre': 'Pantalón beige', 'categoria': 'inferior', 'colores': ['beige'], 'por_que': 'Aclara', 'combina_con': ['a'], 'prioridad': 1, 'busqueda': 'pantalón chino beige'},
+        {'nombre': 'Blazer'},
+      ],
+      'sobra': [
+        {'texto': 'Muchas camisetas negras', 'prendas': ['b', 'c']},
+      ],
+    });
+    expect(a.faltan.first.categoria, Categoria.inferior);
+    expect(a.faltan.first.prioridad, 1);
+    expect(a.faltan.last.prioridad, 2);
+    expect(a.faltan.last.busqueda, 'Blazer');
+    expect(a.sobra.single.prendas, ['b', 'c']);
+    expect(AnalisisArmario.desdeMapa({}).faltan, isEmpty);
+  });
 }

@@ -9,6 +9,7 @@ import '../servicios/ia.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
 import '../widgets/verme.dart';
+import 'lo_que_falta.dart';
 import 'me_sirve.dart';
 
 const _ocasiones = ['Día a día', 'Trabajo', 'Universidad', 'Cita', 'Fiesta', 'Evento formal', 'Deporte', 'Viaje', 'Playa'];
@@ -172,6 +173,15 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
           onPressed: () => abrirMeSirve(context),
           icon: const Icon(Icons.shopping_bag_outlined),
           label: const Text('¿Me sirve esta prenda? (de compras)'),
+        ),
+      ),
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () => abrirLoQueFalta(context),
+          icon: const Icon(Icons.extension_outlined),
+          label: const Text('¿Qué le falta a mi armario?'),
         ),
       ),
       if (datos.perfil?.analisis == null)

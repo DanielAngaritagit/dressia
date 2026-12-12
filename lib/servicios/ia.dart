@@ -46,6 +46,10 @@ class ServicioIA {
     return AnalisisCompra.desdeMapa(r);
   }
 
+  /// «Lo que me falta»: piezas que más combinaciones abrirían y lo que sobra. Devuelve el JSON tal cual
+  /// (la pantalla lo guarda en el dispositivo para no repetir la consulta).
+  Future<Map<String, dynamic>> loQueFalta() => _llamar('lo-que-falta', {});
+
   /// Análisis de estilo personal; la foto es opcional.
   Future<Map<String, dynamic>> analizarPerfil(Uint8List? jpegCuerpo) => _llamar('analizar-perfil', {
         if (jpegCuerpo != null) 'imagen': 'data:image/jpeg;base64,${base64Encode(jpegCuerpo)}',
@@ -139,6 +143,40 @@ class AnalisisCompra {
             explicacion: c['explicacion']?.toString() ?? '',
             prendas: lista(c['prendas']),
           ),
+      ],
+    );
+  }
+}
+
+/// Resultado de «Lo que me falta».
+class AnalisisArmario {
+  AnalisisArmario({required this.resumen, required this.fortalezas, required this.faltan, required this.sobra});
+
+  final String resumen;
+  final List<String> fortalezas;
+  final List<({String nombre, Categoria categoria, List<String> colores, String porQue, List<String> combinaCon, int prioridad, String busqueda})>
+      faltan;
+  final List<({String texto, List<String> prendas})> sobra;
+
+  factory AnalisisArmario.desdeMapa(Map<String, dynamic> m) {
+    List<String> lista(Object? v) => (v as List? ?? const []).map((e) => e.toString()).toList();
+    return AnalisisArmario(
+      resumen: m['resumen']?.toString() ?? '',
+      fortalezas: lista(m['fortalezas']),
+      faltan: [
+        for (final f in (m['faltan'] as List? ?? const []))
+          (
+            nombre: (f as Map)['nombre']?.toString() ?? 'Prenda',
+            categoria: Categoria.de(f['categoria'] as String?),
+            colores: lista(f['colores']),
+            porQue: f['por_que']?.toString() ?? '',
+            combinaCon: lista(f['combina_con']),
+            prioridad: (f['prioridad'] as num?)?.toInt() ?? 2,
+            busqueda: f['busqueda']?.toString() ?? f['nombre']?.toString() ?? '',
+          ),
+      ],
+      sobra: [
+        for (final s in (m['sobra'] as List? ?? const [])) (texto: (s as Map)['texto']?.toString() ?? '', prendas: lista(s['prendas'])),
       ],
     );
   }
