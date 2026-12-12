@@ -1,3 +1,4 @@
+import 'package:image/image.dart' as img;
 import 'package:armario/modelos.dart';
 import 'package:armario/servicios/imagenes.dart';
 import 'package:armario/servicios/instruccion.dart';
@@ -70,5 +71,18 @@ void main() {
     expect(t, contains('→ fotos 2, 3 y 4'));
     expect(t, contains('Jean azul (parte de abajo) → foto 5'));
     expect(t, contains('son la misma prenda'));
+  });
+
+  test('miniatura: PNG si tiene transparencia, JPEG si no, y lado máximo 420', () async {
+    final conAlfa = img.Image(width: 1000, height: 800, numChannels: 4)..clear(img.ColorRgba8(0, 0, 0, 0));
+    final m1 = await Imagenes.miniatura(img.encodePng(conAlfa));
+    expect(m1.extension, 'png');
+    final d1 = img.decodeImage(m1.bytes)!;
+    expect(d1.width, 420);
+
+    final sinAlfa = img.Image(width: 600, height: 1200)..clear(img.ColorRgb8(200, 30, 30));
+    final m2 = await Imagenes.miniatura(img.encodeJpg(sinAlfa));
+    expect(m2.extension, 'jpg');
+    expect(img.decodeImage(m2.bytes)!.height, 420);
   });
 }

@@ -19,7 +19,8 @@ Future<bool> recortarPrendaGuardada(Prenda p) async {
   final repo = Repositorio.instancia;
   final png = await quitarFondo(await repo.bajarFoto(p.foto));
   if (png == null) return false;
-  final ruta = await repo.subirFoto(await Imagenes.pngRecorte(png), carpeta: 'prendas', extension: 'png');
+  final recorte = await Imagenes.pngRecorte(png);
+  final ruta = await repo.subirFoto(recorte, carpeta: 'prendas', extension: 'png');
   p.fotoRecorte = ruta;
   try {
     await repo.guardarRecorte(p);
@@ -28,5 +29,8 @@ Future<bool> recortarPrendaGuardada(Prenda p) async {
     repo.borrarFoto(ruta).ignore();
     rethrow;
   }
+  try {
+    await repo.crearMiniatura(p, recorte); // la miniatura vieja aún tenía el fondo
+  } catch (_) {}
   return true;
 }

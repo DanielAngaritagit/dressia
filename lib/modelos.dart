@@ -48,6 +48,7 @@ class Prenda {
     required this.foto,
     this.fotoRecorte,
     this.fotosExtra = const [],
+    this.miniatura,
     this.favorita = false,
     this.vecesUsada = 0,
     this.material,
@@ -69,6 +70,8 @@ class Prenda {
   String? fotoRecorte;
   /// Hasta 3 fotos más (espalda, detalle del estampado…).
   List<String> fotosExtra;
+  /// Versión liviana de [fotoVisible] (null en prendas viejas: se genera sola en segundo plano).
+  String? miniatura;
   bool favorita;
   int vecesUsada;
   String? material;
@@ -77,6 +80,9 @@ class Prenda {
 
   /// Foto que se muestra: la recortada (sin fondo) si existe.
   String get fotoVisible => fotoRecorte ?? foto;
+
+  /// Para mostrar en pequeño (cuadrícula, chips, collages): la miniatura si ya existe.
+  String get fotoMiniatura => miniatura ?? fotoVisible;
 
   /// Máximo de fotos extra por prenda (igual que la restricción de la base de datos).
   static const maxFotosExtra = 3;
@@ -96,6 +102,7 @@ class Prenda {
         foto: m['foto'] as String,
         fotoRecorte: m['foto_recorte'] as String?,
         fotosExtra: _lista(m['fotos_extra']),
+        miniatura: m['miniatura'] as String?,
         favorita: m['favorita'] as bool? ?? false,
         vecesUsada: (m['veces_usada'] as num?)?.toInt() ?? 0,
         material: m['material'] as String?,
@@ -116,6 +123,7 @@ class Prenda {
         'foto': foto,
         'foto_recorte': fotoRecorte,
         'fotos_extra': fotosExtra,
+        'miniatura': miniatura,
         'favorita': favorita,
         'material': material,
         'ajuste': ajuste,

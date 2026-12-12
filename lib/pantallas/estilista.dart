@@ -235,7 +235,7 @@ class _Burbuja extends StatelessWidget {
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(color: t.colorScheme.surface, borderRadius: BorderRadius.circular(12)),
                       child: Column(children: [
-                        Expanded(child: FotoPrivada(prendas[i].fotoVisible)),
+                        Expanded(child: FotoPrivada(prendas[i].fotoMiniatura)),
                         Text(prendas[i].titulo, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.labelSmall),
                       ]),
                     ),

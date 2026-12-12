@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../modelos.dart';
+import 'imagenes.dart';
 
 /// Acceso a los datos del armario en Supabase. Las reglas de seguridad de la base garantizan
 /// que cada usuario sólo vea lo suyo; los "stream" mantienen sincronizados PC y celular en vivo.
@@ -47,6 +48,41 @@ class Repositorio {
 
   Future<void> actualizarPrenda(Prenda p) => _hecho('prendas', _db.from('prendas').update(p.aMapa()).eq('id', p.id!));
 
+  /// Genera, sube y guarda la miniatura de [p] a partir de su foto visible (bytes ya descargados o recién tomados).
+  /// No avisa el cambio: quien llama decide cuándo releer (p. ej. una sola vez al terminar un lote).
+  Future<void> crearMiniatura(Prenda p, Uint8List fotoVisible) async {
+    final mini = await Imagenes.miniatura(fotoVisible);
+    final ruta = await subirFoto(mini.bytes, carpeta: 'prendas', extension: mini.extension);
+    final anterior = p.miniatura;
+    p.miniatura = ruta;
+    if (p.id != null) {
+      try {
+        await _db.from('prendas').update({'miniatura': ruta}).eq('id', p.id!);
+      } catch (_) {
+        p.miniatura = anterior;
+        borrarFoto(ruta).ignore();
+        rethrow;
+      }
+    }
+    if (anterior != null) borrarFoto(anterior).ignore();
+  }
+
+  /// Fuerza a releer una tabla (tras cambios hechos fuera de los métodos de escritura).
+  void avisarCambio(String tabla) => _cambios.add(tabla);
+
+  /// Genera en segundo plano las miniaturas que faltan (prendas creadas antes de existir esta función).
+  /// Una por una y sin bloquear la app; si algo falla se reintenta la próxima vez que se abra.
+  Future<void> completarMiniaturas(List<Prenda> prendas) async {
+    var hechas = 0;
+    for (final p in prendas.where((p) => p.miniatura == null && p.id != null)) {
+      try {
+        await crearMiniatura(p, await bajarFoto(p.fotoVisible));
+        hechas++;
+      } catch (_) {}
+    }
+    if (hechas > 0) _cambios.add('prendas');
+  }
+
   /// Guarda sólo la foto sin fondo de una prenda ya creada.
   Future<void> guardarRecorte(Prenda p) =>
       _hecho('prendas', _db.from('prendas').update({'foto_recorte': p.fotoRecorte}).eq('id', p.id!));
@@ -57,7 +93,7 @@ class Repositorio {
 
   Future<void> eliminarPrenda(Prenda p) async {
     await _hecho('prendas', _db.from('prendas').delete().eq('id', p.id!));
-    final rutas = [p.foto, if (p.fotoRecorte != null) p.fotoRecorte!, ...p.fotosExtra];
+    final rutas = [p.foto, if (p.fotoRecorte != null) p.fotoRecorte!, if (p.miniatura != null) p.miniatura!, ...p.fotosExtra];
     _db.storage.from(_bucket).remove(rutas).ignore(); // las fotos se borran en segundo plano
   }
 

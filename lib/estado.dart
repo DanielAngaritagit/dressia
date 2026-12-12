@@ -10,7 +10,13 @@ class DatosArmario extends ChangeNotifier {
   DatosArmario() {
     final r = Repositorio.instancia;
     _subs = [
-      r.prendas().listen((v) => _cambiar(() => prendas = v), onError: _error),
+      r.prendas().listen((v) {
+        _cambiar(() => prendas = v);
+        if (!_miniaturasRevisadas) {
+          _miniaturasRevisadas = true;
+          r.completarMiniaturas(v).ignore();
+        }
+      }, onError: _error),
       r.conjuntos().listen((v) => _cambiar(() => conjuntos = v), onError: _error),
       r.perfil().listen((v) => _cambiar(() => perfil = v), onError: _error),
       // Lo que cambia desde este dispositivo se relee al instante.
@@ -43,6 +49,7 @@ class DatosArmario extends ChangeNotifier {
   bool cargado = false;
   String? error;
   late final List<StreamSubscription<dynamic>> _subs;
+  bool _miniaturasRevisadas = false;
 
   Prenda? prendaPorId(String id) {
     for (final p in prendas) {

@@ -147,7 +147,7 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
       ancla == null
           ? OutlinedButton.icon(onPressed: _elegirAncla, icon: const Icon(Icons.add), label: const Text('Elegir prenda'))
           : InputChip(
-              avatar: SizedBox.square(dimension: 28, child: FotoPrivada(ancla.fotoVisible)),
+              avatar: SizedBox.square(dimension: 28, child: FotoPrivada(ancla.fotoMiniatura)),
               label: Text(ancla.titulo),
               onPressed: _elegirAncla,
               onDeleted: () {
@@ -294,7 +294,7 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
         const ListTile(title: Text('¿Qué pieza quieres cambiar?')),
         for (final p in piezas)
           ListTile(
-            leading: SizedBox.square(dimension: 44, child: FotoPrivada(p.fotoVisible)),
+            leading: SizedBox.square(dimension: 44, child: FotoPrivada(p.fotoMiniatura)),
             title: Text(p.titulo),
             subtitle: Text(p.categoria.titulo),
             onTap: () => Navigator.pop(context, p),

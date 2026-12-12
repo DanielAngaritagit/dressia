@@ -125,6 +125,8 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
         _prenda.fotoRecorte = await repo.subirFoto(_recorte!, carpeta: 'prendas', extension: 'png');
         subidas.add(_prenda.fotoRecorte!);
       }
+      await repo.crearMiniatura(_prenda, _recorte ?? _original!);
+      subidas.add(_prenda.miniatura!);
       _prenda.fotosExtra = [];
       for (final e in _extras) {
         final ruta = await repo.subirFoto(e, carpeta: 'prendas', extension: 'jpg');

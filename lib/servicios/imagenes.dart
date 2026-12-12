@@ -12,6 +12,10 @@ class Imagenes {
   /// PNG con transparencia, recortado a su contenido visible y reducido (prenda sin fondo).
   static Future<Uint8List> pngRecorte(Uint8List bytes, {int lado = 1024}) => compute(_png, (bytes, lado));
 
+  /// Miniatura liviana (lado máx. 420 px) para la cuadrícula y los collages.
+  /// Si la foto tiene transparencia (recorte sin fondo) queda en PNG; si no, en JPEG (mucho más liviano).
+  static Future<({Uint8List bytes, String extension})> miniatura(Uint8List bytes) => compute(_miniatura, bytes);
+
   /// Colores dominantes REALES de la prenda (sólo píxeles visibles del recorte sin fondo):
   /// lista de (hex, proporción) ordenada de mayor a menor.
   static Future<List<(String, double)>> coloresDominantes(Uint8List png) => compute(_dominantes, png);
@@ -121,4 +125,11 @@ Uint8List _png((Uint8List, int) a) {
   final recortada = img.trim(i, mode: img.TrimMode.transparent);
   if (recortada.width > 8 && recortada.height > 8) i = recortada;
   return img.encodePng(_reducir(i, a.$2), level: 6);
+}
+
+({Uint8List bytes, String extension}) _miniatura(Uint8List bytes) {
+  final i = _reducir(_orientada(bytes), 420);
+  return i.hasAlpha
+      ? (bytes: img.encodePng(i, level: 9), extension: 'png')
+      : (bytes: img.encodeJpg(i, quality: 82), extension: 'jpg');
 }

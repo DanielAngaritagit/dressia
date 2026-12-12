@@ -71,7 +71,7 @@ class TarjetaPrenda extends StatelessWidget {
             Expanded(
               child: Stack(children: [
                 Positioned.fill(
-                  child: Padding(padding: const EdgeInsets.all(10), child: Hero(tag: 'prenda-${prenda.id}', child: FotoPrivada(prenda.fotoVisible))),
+                  child: Padding(padding: const EdgeInsets.all(10), child: Hero(tag: 'prenda-${prenda.id}', child: FotoPrivada(prenda.fotoMiniatura))),
                 ),
                 if (prenda.favorita)
                   Positioned(top: 6, right: 6, child: Icon(Icons.favorite, size: 18, color: esquema.tertiary, semanticLabel: 'Favorita')),
@@ -125,7 +125,7 @@ class CollageConjunto extends StatelessWidget {
         for (final p in prendas.take(6))
           DecoratedBox(
             decoration: BoxDecoration(color: esquema.surfaceContainerHighest.withValues(alpha: .35), borderRadius: BorderRadius.circular(12)),
-            child: Padding(padding: const EdgeInsets.all(6), child: Tooltip(message: p.titulo, child: FotoPrivada(p.fotoVisible))),
+            child: Padding(padding: const EdgeInsets.all(6), child: Tooltip(message: p.titulo, child: FotoPrivada(p.fotoMiniatura))),
           ),
       ],
     );

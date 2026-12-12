@@ -1,0 +1,26 @@
+# Supabase (plan gratis) pausa el proyecto tras 7 días sin actividad.
+# Cada 3 días hace una consulta mínima para que no se pause. Gratis: unos segundos de GitHub Actions.
+# Necesita dos secretos del repositorio (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY (los mismos valores de config.json).
+name: Mantener Supabase activo
+
+on:
+  schedule:
+    - cron: "17 14 */3 * *"   # cada 3 días, 9:17 a. m. hora Colombia
+  workflow_dispatch: {}       # también se puede correr a mano desde la pestaña Actions
+
+jobs:
+  consulta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Consulta mínima a la base
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          codigo=$(curl -s -o /dev/null -w "%{http_code}" \
+            "$SUPABASE_URL/rest/v1/prendas?select=id&limit=1" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY")
+          echo "Respuesta: $codigo"
+          test "$codigo" = "200"
