@@ -3,8 +3,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../estado.dart';
 import '../modelos.dart';
 import '../servicios/alta_prenda.dart';
+import '../servicios/armonia.dart';
 import '../servicios/ia.dart';
 import '../servicios/imagenes.dart';
 import '../servicios/recorte.dart';
@@ -12,6 +14,7 @@ import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
 import '../widgets/fotos_extra.dart';
 import '../widgets/selector_color.dart';
+import '../widgets/sugerencias_color.dart';
 import 'lote.dart';
 
 /// Agregar prenda: foto → fondo eliminado en el dispositivo → ficha automática con IA → revisar y guardar.
@@ -127,7 +130,8 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
     final bytes = await Future.wait(fotos.take(maxLote).map((x) => x.readAsBytes()));
     if (!mounted) return;
     if (fotos.length > maxLote) avisar(context, 'Tomé las primeras $maxLote fotos (máximo por tanda).');
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PantallaLote(fotos: bytes)));
+    final datos = Armario.de(context);
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => Armario(datos: datos, child: PantallaLote(fotos: bytes))));
   }
 
   @override
@@ -230,8 +234,9 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
                         label: Text('Actualizar ficha con las ${_extras.length + 1} fotos'),
                       ),
                     ),
+                  AvisoParecidas(prendas: parecidas(_prenda, Armario.de(context).prendas), alAbrir: (p) => verFotoPrenda(context, p)),
                   const SizedBox(height: 16),
-                  FormularioPrenda(prenda: _prenda),
+                  FormularioPrenda(prenda: _prenda, alCambiar: () => setState(() {})),
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed: _guardando ? null : _guardar,
@@ -440,6 +445,13 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
     }
   }
 
+  void _abrirOtra(Prenda otra) {
+    final datos = Armario.de(context);
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Armario(datos: datos, child: PantallaDetallePrenda(prenda: otra, alArmarCon: widget.alArmarCon)),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.prenda;
@@ -492,10 +504,14 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
               Text('Usada ${p.vecesUsada} ${p.vecesUsada == 1 ? 'vez' : 'veces'}', textAlign: TextAlign.center),
               const SizedBox(height: 12),
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'disponible', icon: Icon(Icons.check_circle_outline), label: Text('Disponible')),
-                  ButtonSegment(value: 'cesto', icon: Icon(Icons.local_laundry_service_outlined), label: Text('Cesto')),
-                  ButtonSegment(value: 'prestada', icon: Icon(Icons.handshake_outlined), label: Text('Prestada')),
+                // En celulares angostos sin íconos: si no, «Disponible» se parte en dos líneas.
+                segments: [
+                  for (final (valor, icono, texto) in const [
+                    ('disponible', Icons.check_circle_outline, 'Disponible'),
+                    ('cesto', Icons.local_laundry_service_outlined, 'Cesto'),
+                    ('prestada', Icons.handshake_outlined, 'Prestada'),
+                  ])
+                    ButtonSegment(value: valor, icon: MediaQuery.sizeOf(context).width < 480 ? null : Icon(icono), label: Text(texto)),
                 ],
                 selected: {p.estado},
                 showSelectedIcon: false, // sin el check extra: cabe en celulares angostos
@@ -528,6 +544,8 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
                 icon: const Icon(Icons.style_outlined),
                 label: const Text('Armar conjuntos con esta prenda'),
               ),
+              const SizedBox(height: 20),
+              CombinaCon(base: p, armario: Armario.de(context).prendas, alAbrir: _abrirOtra),
               const SizedBox(height: 16),
               TiraFotosExtra(fotos: p.fotosExtra, alAgregar: _agregarExtra, alQuitar: _quitarExtra, ocupado: _subiendoExtra),
               const SizedBox(height: 4),
@@ -542,7 +560,7 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
                 ),
               ),
               const SizedBox(height: 8),
-              FormularioPrenda(key: ValueKey(_versionFicha), prenda: p),
+              FormularioPrenda(key: ValueKey(_versionFicha), prenda: p, alCambiar: () => setState(() {})),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _guardando ? null : _guardar,
@@ -559,8 +577,11 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
 
 /// Ficha editable de una prenda (la IA la llena; el usuario puede corregirla).
 class FormularioPrenda extends StatefulWidget {
-  const FormularioPrenda({super.key, required this.prenda});
+  const FormularioPrenda({super.key, required this.prenda, this.alCambiar});
   final Prenda prenda;
+
+  /// Avisa cada cambio (p. ej. para recalcular «¿Ya tienes algo así?» con el color corregido).
+  final VoidCallback? alCambiar;
 
   @override
   State<FormularioPrenda> createState() => _FormularioPrendaState();
@@ -571,6 +592,12 @@ const _sinAjuste = {Categoria.calzado, Categoria.bolso, Categoria.accesorio, Cat
 
 class _FormularioPrendaState extends State<FormularioPrenda> {
   late final _nombre = TextEditingController(text: widget.prenda.nombre);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    widget.alCambiar?.call();
+  }
 
   @override
   void didUpdateWidget(covariant FormularioPrenda old) {
@@ -644,6 +671,7 @@ class _FormularioPrendaState extends State<FormularioPrenda> {
         Expanded(
           child: DropdownButtonFormField<String>(
             initialValue: p.material,
+            isExpanded: true, // nombres largos («Cuero sintético») se recortan en vez de desbordar en celulares angostos
             decoration: const InputDecoration(labelText: 'Tela / material'),
             items: [for (final m in materialesDisponibles.entries) DropdownMenuItem(value: m.key, child: Text(m.value))],
             onChanged: (m) => setState(() => p.material = m),
@@ -654,6 +682,7 @@ class _FormularioPrendaState extends State<FormularioPrenda> {
           Expanded(
             child: DropdownButtonFormField<String>(
               initialValue: p.ajuste,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Corte'),
               items: [for (final a in ajustesDisponibles.entries) DropdownMenuItem(value: a.key, child: Text(a.value))],
               onChanged: (a) => setState(() => p.ajuste = a),

@@ -9,6 +9,9 @@ import 'dart:io';
 import 'package:armario/estado.dart';
 import 'package:armario/modelos.dart';
 import 'package:armario/pantallas/inicio.dart';
+import 'package:armario/pantallas/prenda.dart';
+import 'package:armario/servicios/armonia.dart';
+import 'package:armario/widgets/sugerencias_color.dart';
 import 'package:armario/pantallas/sesion.dart';
 import 'package:armario/tema.dart';
 import 'package:armario/widgets/selector_color.dart';
@@ -121,4 +124,23 @@ void main() {
       await _capturar(t, 'selector_color_$nombre', tamano, boton, tocar: 'abrir');
     });
   }
+
+  for (final (nombre, tamano) in [('celular', const Size(390, 2300)), ('pc', const Size(1440, 2300))]) {
+    testWidgets('detalle con «Combina con» · $nombre', (t) async {
+      final datos = _demo();
+      final camisa = datos.prendas.firstWhere((p) => p.id == '7');
+      await _capturar(t, 'detalle_combina_$nombre', tamano, Armario(datos: datos, child: PantallaDetallePrenda(prenda: camisa, alArmarCon: (_) {})));
+    });
+  }
+
+  testWidgets('aviso ¿ya tienes algo así? · celular', (t) async {
+    final datos = _demo();
+    final nueva = Prenda(categoria: Categoria.superior, subcategoria: 'camiseta', coloresHex: ['#F2F1EC'], foto: '');
+    await _capturar(
+      t,
+      'aviso_parecidas_celular',
+      const Size(390, 400),
+      Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: AvisoParecidas(prendas: parecidas(nueva, datos.prendas)))),
+    );
+  });
 }

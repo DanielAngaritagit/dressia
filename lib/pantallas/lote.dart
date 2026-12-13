@@ -2,11 +2,14 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../estado.dart';
 import '../modelos.dart';
 import '../servicios/alta_prenda.dart';
+import '../servicios/armonia.dart';
 import '../servicios/recorte.dart';
 import '../servicios/imagenes.dart';
 import '../widgets/comunes.dart';
+import '../widgets/sugerencias_color.dart';
 import 'prenda.dart';
 
 /// Máximo de fotos por tanda: cuida la cuota diaria gratuita de la IA (una consulta por prenda).
@@ -84,7 +87,8 @@ class _PantallaLoteState extends State<PantallaLote> {
   }
 
   Future<void> _revisar(_Item it) async {
-    final listo = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _PantallaRevisar(item: it)));
+    final datos = Armario.de(context);
+    final listo = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => Armario(datos: datos, child: _PantallaRevisar(item: it))));
     if (!mounted) return;
     setState(() {
       if (listo == true && it.estado == _Estado.revisar) {
@@ -247,6 +251,7 @@ class _Tarjeta extends StatelessWidget {
     final t = Theme.of(context);
     final vista = item.vista;
     final ocupado = item.estado == _Estado.espera || item.estado == _Estado.procesando || item.estado == _Estado.guardando;
+    final parecida = ocupado || item.estado == _Estado.guardada || item.aviso != null ? null : parecidas(item.prenda, Armario.de(context).prendas).firstOrNull;
     final (etiqueta, fondo, texto) = switch (item.estado) {
       _Estado.revisar => ('Revisar', t.colorScheme.tertiaryContainer, t.colorScheme.onTertiaryContainer),
       _Estado.guardada => ('Guardada', t.colorScheme.primary, t.colorScheme.onPrimary),
@@ -312,10 +317,12 @@ class _Tarjeta extends StatelessWidget {
                 style: t.textTheme.titleSmall,
               ),
               Text(
-                item.aviso ?? item.prenda.categoria.titulo,
+                item.aviso ?? (parecida != null ? '¿Ya la tienes? Se parece a «${parecida.titulo}»' : item.prenda.categoria.titulo),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: t.textTheme.bodySmall?.copyWith(color: item.aviso != null ? t.colorScheme.error : t.colorScheme.onSurfaceVariant),
+                style: t.textTheme.bodySmall?.copyWith(
+                  color: item.aviso != null ? t.colorScheme.error : (parecida != null ? t.colorScheme.tertiary : t.colorScheme.onSurfaceVariant),
+                ),
               ),
             ]),
           ),
@@ -364,7 +371,13 @@ class _PantallaRevisar extends StatelessWidget {
                       style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
                 ),
               const SizedBox(height: 8),
-              FormularioPrenda(prenda: item.prenda),
+              StatefulBuilder(
+                builder: (context, refrescar) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  AvisoParecidas(prendas: parecidas(item.prenda, Armario.de(context).prendas), alAbrir: (p) => verFotoPrenda(context, p)),
+                  const SizedBox(height: 8),
+                  FormularioPrenda(prenda: item.prenda, alCambiar: () => refrescar(() {})),
+                ]),
+              ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () => Navigator.pop(context, true),
