@@ -11,6 +11,7 @@ import '../servicios/recorte.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
 import '../widgets/fotos_extra.dart';
+import '../widgets/selector_color.dart';
 import 'lote.dart';
 
 /// Agregar prenda: foto → fondo eliminado en el dispositivo → ficha automática con IA → revisar y guardar.
@@ -577,6 +578,47 @@ class _FormularioPrendaState extends State<FormularioPrenda> {
     if (_nombre.text != (widget.prenda.nombre ?? '')) _nombre.text = widget.prenda.nombre ?? '';
   }
 
+  /// Cambia el color [i] (o agrega uno si es null). Si el nombre de la prenda decía el color viejo, también lo corrige.
+  Future<void> _cambiarColor(int? i) async {
+    final p = widget.prenda;
+    final hexes = [...p.coloresHex];
+    while (hexes.length < p.colores.length) {
+      hexes.add('');
+    }
+    final viejo = i == null ? null : p.colores[i];
+    final r = await elegirColor(context, actual: viejo, sePuedeQuitar: i != null);
+    if (r == null || !mounted) return;
+    final colores = [...p.colores];
+    if (r.quitar) {
+      colores.removeAt(i!);
+      hexes.removeAt(i);
+    } else if (i == null) {
+      colores.add(r.nombre);
+      hexes.add(r.hex);
+    } else {
+      colores[i] = r.nombre;
+      hexes[i] = r.hex;
+      final nombre = p.nombre ?? '';
+      final nuevo = _reemplazarColor(nombre, viejo!, r.nombre);
+      if (nuevo != nombre) {
+        p.nombre = nuevo;
+        _nombre.text = nuevo;
+      }
+    }
+    setState(() {
+      p.colores = colores;
+      p.coloresHex = hexes;
+    });
+  }
+
+  /// «Camisa de lino blanca» + blanco → blanco hueso = «Camisa de lino blanco hueso».
+  static String _reemplazarColor(String nombre, String viejo, String nuevo) {
+    final raiz = viejo.toLowerCase().replaceAll(RegExp(r'[oa]s?$'), '');
+    if (raiz.length < 3) return nombre;
+    final patron = RegExp('(?<![\\wáéíóúñ])${RegExp.escape(raiz)}[oa]?s?(?![\\wáéíóúñ])', caseSensitive: false);
+    return nombre.replaceFirst(patron, nuevo.toLowerCase());
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.prenda;
@@ -619,16 +661,27 @@ class _FormularioPrendaState extends State<FormularioPrenda> {
           ),
         ],
       ]),
-      if (p.colores.isNotEmpty) ...[
-        titulo('Colores'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (var i = 0; i < p.colores.length; i++)
-            Chip(
-              avatar: CircleAvatar(backgroundColor: colorDeHex(i < p.coloresHex.length ? p.coloresHex[i] : null)),
-              label: Text(p.colores[i]),
-            ),
-        ]),
-      ],
+      titulo('Colores'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (var i = 0; i < p.colores.length; i++)
+          ActionChip(
+            avatar: CircleAvatar(backgroundColor: colorDeHex(i < p.coloresHex.length ? p.coloresHex[i] : null)),
+            label: Text(p.colores[i]),
+            tooltip: 'Cambiar color',
+            onPressed: () => _cambiarColor(i),
+          ),
+        if (p.colores.length < 3)
+          ActionChip(
+            avatar: const Icon(Icons.add, size: 18),
+            label: const Text('Color'),
+            onPressed: () => _cambiarColor(null),
+          ),
+      ]),
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text('Toca un color para corregirlo (p. ej. blanco → blanco hueso).',
+            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+      ),
       titulo('Estilo'),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final e in estilosDisponibles)

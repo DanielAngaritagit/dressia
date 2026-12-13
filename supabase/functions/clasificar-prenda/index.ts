@@ -43,6 +43,11 @@ servir(async (req) => {
       "accesorio (gorras, cinturones, gafas, relojes, bufandas) y joyeria (anillos, collares, aretes, pulseras). " +
       "Colores: sólo los de la prenda (ignora el fondo, sombras y reflejos), con nombres precisos " +
       "(azul marino, verde oliva, beige, vinotinto…) y su hex aproximado bajo luz neutra. " +
+      "Con los tonos claros sé fino: distingue 'blanco' (frío o neutro, tipo hoja de papel, hex ~#F7F7F5) de " +
+      "'blanco hueso' (levemente amarillento o grisáceo, ~#EDE6D6), 'marfil' (~#F3EBD3), 'crema' (~#F1E3C0) y 'beige' (~#D9C7A7). " +
+      "Para decidir, compara la prenda con lo que en la foto sea blanco de verdad (papel, pared, etiqueta, costuras) " +
+      "y descuenta el tinte de la luz; si hay poca luz o mucha sobreexposición y no se puede asegurar, usa 'blanco'. " +
+      "Lo mismo con negros y grises (negro vs. gris oscuro/carbón) y azules oscuros (azul marino vs. negro). " +
       "Nombre: tipo + rasgo distintivo + color (p. ej. 'Camisa de lino blanca', 'Jean recto azul claro'). " +
       "Si tiene estampado, logo o texto, el nombre lo menciona en pocas palabras para distinguirla de otras parecidas " +
       "(p. ej. 'Camiseta blanca estampado tigre', 'Camiseta blanca logo NASA'). " +

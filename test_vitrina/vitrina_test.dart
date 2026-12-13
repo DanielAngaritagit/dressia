@@ -11,6 +11,7 @@ import 'package:armario/modelos.dart';
 import 'package:armario/pantallas/inicio.dart';
 import 'package:armario/pantallas/sesion.dart';
 import 'package:armario/tema.dart';
+import 'package:armario/widgets/selector_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,4 +112,13 @@ void main() {
   testWidgets('inicio de sesión · celular', (t) async {
     await _capturar(t, 'sesion_celular', celular, const PantallaSesion());
   });
+
+  for (final (nombre, tamano) in [('celular', celular), ('pc', pc)]) {
+    testWidgets('selector de color · $nombre', (t) async {
+      final boton = Builder(
+        builder: (c) => Scaffold(body: Center(child: FilledButton(onPressed: () => elegirColor(c, actual: 'Blanco', sePuedeQuitar: true), child: const Text('abrir')))),
+      );
+      await _capturar(t, 'selector_color_$nombre', tamano, boton, tocar: 'abrir');
+    });
+  }
 }
