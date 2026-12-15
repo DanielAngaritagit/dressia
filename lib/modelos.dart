@@ -35,6 +35,9 @@ const armonias = {
 
 List<String> _lista(dynamic v) => (v as List?)?.map((e) => e.toString()).toList() ?? [];
 
+/// Ocasiones para looks (asesor y looks armados a mano).
+const ocasiones = ['Día a día', 'Trabajo', 'Universidad', 'Cita', 'Fiesta', 'Evento formal', 'Deporte', 'Viaje', 'Playa'];
+
 class Prenda {
   Prenda({
     this.id,

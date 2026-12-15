@@ -9,8 +9,8 @@ import '../servicios/ia.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
 import '../widgets/verme.dart';
+import 'crear_look.dart';
 
-const _ocasiones = ['Día a día', 'Trabajo', 'Universidad', 'Cita', 'Fiesta', 'Evento formal', 'Deporte', 'Viaje', 'Playa'];
 
 /// Asesor de moda: la IA propone conjuntos con TU ropa y los recorres en un carrusel
 /// (derecha = guardar, izquierda = descartar). También puedes armar uno a mano.
@@ -27,8 +27,7 @@ class PantallaAsesor extends StatefulWidget {
 }
 
 class _PantallaAsesorState extends State<PantallaAsesor> {
-  bool _manual = false;
-  String _ocasion = _ocasiones.first;
+  String _ocasion = ocasiones.first;
   String? _clima; // null = automático: clima real de hoy si hay ciudad en el perfil
   String? _climaHoy; // texto del clima real que usó la IA
   String? _ancla;
@@ -49,7 +48,6 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
     if (widget.ancla != old.ancla && widget.ancla != null) {
       setState(() {
         _ancla = widget.ancla;
-        _manual = false;
         _propuestas = [];
       });
     }
@@ -122,7 +120,7 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
       Text('Ocasión', style: t.textTheme.titleSmall),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final o in _ocasiones) ChoiceChip(label: Text(o), selected: _ocasion == o, onSelected: (_) => setState(() => _ocasion = o)),
+        for (final o in ocasiones) ChoiceChip(label: Text(o), selected: _ocasion == o, onSelected: (_) => setState(() => _ocasion = o)),
       ]),
       const SizedBox(height: 16),
       Text('Clima', style: t.textTheme.titleSmall),
@@ -243,18 +241,14 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: IconButton(
-              tooltip: _manual ? 'Que me proponga looks' : 'Armar un look a mano',
-              isSelected: _manual,
+              tooltip: 'Armar un look a mano',
               icon: const Icon(Icons.pan_tool_alt_outlined),
-              selectedIcon: const Icon(Icons.pan_tool_alt),
-              onPressed: () => setState(() => _manual = !_manual),
+              onPressed: () => abrirCrearLook(context, ancla: _ancla, ocasion: _ocasion),
             ),
           ),
         ],
       ),
-      body: _manual
-          ? _ArmadoManual(ocasion: _ocasion, inicial: _ancla)
-          : LayoutBuilder(builder: (context, c) {
+      body: LayoutBuilder(builder: (context, c) {
               if (c.maxWidth >= 840) {
                 return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   SizedBox(width: 360, child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: filtros)),
@@ -421,95 +415,5 @@ class _SelectorPrenda extends StatelessWidget {
         ),
       ]),
     );
-  }
-}
-
-/// Armar un conjunto a mano: una prenda por categoría (joyería y accesorios admiten varias).
-class _ArmadoManual extends StatefulWidget {
-  const _ArmadoManual({required this.ocasion, this.inicial});
-  final String ocasion;
-  final String? inicial;
-
-  @override
-  State<_ArmadoManual> createState() => _ArmadoManualState();
-}
-
-class _ArmadoManualState extends State<_ArmadoManual> {
-  late final Set<String> _sel = {if (widget.inicial != null) widget.inicial!};
-  final _nombre = TextEditingController();
-
-  void _alternar(Prenda p, List<Prenda> todas) {
-    setState(() {
-      if (_sel.remove(p.id)) return;
-      final multiple = p.categoria == Categoria.joyeria || p.categoria == Categoria.accesorio;
-      if (!multiple) _sel.removeWhere((id) => todas.any((x) => x.id == id && x.categoria == p.categoria));
-      if (p.categoria == Categoria.vestido) {
-        _sel.removeWhere((id) => todas.any((x) => x.id == id && (x.categoria == Categoria.superior || x.categoria == Categoria.inferior)));
-      }
-      if (p.categoria == Categoria.superior || p.categoria == Categoria.inferior) {
-        _sel.removeWhere((id) => todas.any((x) => x.id == id && x.categoria == Categoria.vestido));
-      }
-      _sel.add(p.id!);
-    });
-  }
-
-  Future<void> _guardar() async {
-    final nombre = _nombre.text.trim().isEmpty ? 'Mi conjunto' : _nombre.text.trim();
-    try {
-      await Repositorio.instancia.guardarConjunto(Conjunto(nombre: nombre, ocasion: widget.ocasion, prendas: _sel.toList()));
-      if (!mounted) return;
-      avisar(context, '«$nombre» guardado.');
-      setState(() {
-        _sel.clear();
-        _nombre.clear();
-      });
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo guardar.', error: true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final todas = Armario.de(context).prendas;
-    final t = Theme.of(context);
-    return Column(children: [
-      Expanded(
-        child: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
-          for (final c in Categoria.values)
-            if (todas.any((p) => p.categoria == c)) ...[
-              Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text(c.titulo, style: t.textTheme.titleSmall)),
-              SizedBox(
-                height: 150,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    for (final p in todas.where((p) => p.categoria == c))
-                      SizedBox(
-                        width: 118,
-                        child: TarjetaPrenda(key: ValueKey(p.id), prenda: p, seleccionada: _sel.contains(p.id), alTocar: () => _alternar(p, todas)),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-        ]),
-      ),
-      Material(
-        elevation: 6,
-        color: t.colorScheme.surfaceContainer,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(children: [
-              Expanded(child: TextField(controller: _nombre, decoration: InputDecoration(hintText: 'Nombre del conjunto (${_sel.length} prendas)', isDense: true))),
-              const SizedBox(width: 12),
-              FilledButton(onPressed: _sel.isEmpty ? null : _guardar, child: const Text('Guardar')),
-            ]),
-          ),
-        ),
-      ),
-    ]);
   }
 }

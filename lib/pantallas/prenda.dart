@@ -15,6 +15,7 @@ import '../widgets/comunes.dart';
 import '../widgets/fotos_extra.dart';
 import '../widgets/selector_color.dart';
 import '../widgets/sugerencias_color.dart';
+import 'crear_look.dart';
 import 'lote.dart';
 
 /// Agregar prenda: foto → fondo eliminado en el dispositivo → ficha automática con IA → revisar y guardar.
@@ -542,7 +543,13 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
                   widget.alArmarCon(p.id!);
                 },
                 icon: const Icon(Icons.style_outlined),
-                label: const Text('Armar conjuntos con esta prenda'),
+                label: const Text('Que el asesor arme looks con esta'),
+              ),
+              const SizedBox(height: 4),
+              TextButton.icon(
+                onPressed: () => abrirCrearLook(context, ancla: p.id),
+                icon: const Icon(Icons.pan_tool_alt_outlined),
+                label: const Text('Armar un look yo mismo'),
               ),
               const SizedBox(height: 20),
               CombinaCon(base: p, armario: Armario.de(context).prendas, alAbrir: _abrirOtra),

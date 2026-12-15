@@ -146,3 +146,55 @@ List<Combinacion> combinaciones(Prenda base, Iterable<Prenda> armario) {
   res.sort((x, y) => y.puntaje.compareTo(x.puntaje));
   return res;
 }
+
+/// Opinión rápida sobre un look armado a mano: si los colores armonizan y qué le falta.
+class EvaluacionLook {
+  const EvaluacionLook({required this.bien, required this.texto, this.falta});
+  final bool bien;
+  final String texto;
+  final String? falta;
+}
+
+EvaluacionLook evaluarLook(List<Prenda> prendas) {
+  final cats = prendas.map((p) => p.categoria).toSet();
+  final faltan = [
+    if (!cats.contains(Categoria.vestido) && !cats.contains(Categoria.superior)) 'parte de arriba',
+    if (!cats.contains(Categoria.vestido) && !cats.contains(Categoria.inferior)) 'parte de abajo',
+    if (!cats.contains(Categoria.calzado)) 'calzado',
+  ];
+  final falta = faltan.isEmpty ? null : 'Falta: ${faltan.join(', ')}';
+  if (prendas.length < 2) {
+    return EvaluacionLook(bien: false, texto: 'Elige al menos 2 prendas para ver si combinan.', falta: falta);
+  }
+  final conColor = [
+    for (final p in prendas)
+      if (ColorPrenda.de(p.coloresHex.firstOrNull) case final c?) (p, c),
+  ];
+  final motivos = <String>{};
+  for (var i = 0; i < conColor.length; i++) {
+    for (var j = i + 1; j < conColor.length; j++) {
+      final a = armonia(conColor[i].$2, conColor[j].$2);
+      if (a == null) {
+        return EvaluacionLook(
+          bien: false,
+          texto: '«${conColor[i].$1.titulo}» y «${conColor[j].$1.titulo}» no armonizan mucho. Prueba cambiar una por un neutro.',
+          falta: falta,
+        );
+      }
+      motivos.add(a.$1);
+    }
+  }
+  final fuertes = conColor.where((x) => !x.$2.neutro).length;
+  if (fuertes >= 3) {
+    return EvaluacionLook(bien: false, texto: 'Hay $fuertes colores fuertes: baja uno a un neutro (blanco, negro, beige, denim).', falta: falta);
+  }
+  final estampadas = prendas.where((p) => !_liso(p.patron) && p.categoria != Categoria.joyeria && p.categoria != Categoria.accesorio).length;
+  if (estampadas >= 2) return EvaluacionLook(bien: false, texto: 'Dos estampados compiten entre sí: deja uno y acompáñalo con lisas.', falta: falta);
+  final fuertesMotivos = [
+    for (final m in motivos)
+      if (m != 'Neutros' && m != 'Con un neutro') m.toLowerCase(),
+  ];
+  final partes = [...fuertesMotivos, if (motivos.contains('Neutros') || motivos.contains('Con un neutro')) 'base neutra'];
+  final porque = partes.isEmpty ? '' : ': ${partes.length == 1 ? partes.first : '${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}'}';
+  return EvaluacionLook(bien: true, texto: 'Los colores combinan$porque.', falta: falta);
+}

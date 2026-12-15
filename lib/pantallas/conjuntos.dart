@@ -5,6 +5,7 @@ import '../modelos.dart';
 import '../servicios/repositorio.dart';
 import '../widgets/comunes.dart';
 import '../widgets/verme.dart';
+import 'crear_look.dart';
 import 'cual_me_pongo.dart';
 import 'historial.dart';
 
@@ -39,7 +40,12 @@ class PantallaConjuntos extends StatelessWidget {
           subtitle: const Text('Tus amigos eligen entre este y otros looks'),
           onTap: () => Navigator.pop(context, 'votar'),
         ),
-        ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Cambiar nombre'), onTap: () => Navigator.pop(context, 'nombre')),
+        ListTile(
+          leading: const Icon(Icons.edit_outlined),
+          title: const Text('Editar look'),
+          subtitle: const Text('Cambiar prendas, nombre u ocasión'),
+          onTap: () => Navigator.pop(context, 'editar'),
+        ),
         ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Eliminar'), onTap: () => Navigator.pop(context, 'eliminar')),
         const SizedBox(height: 12),
       ]),
@@ -54,20 +60,8 @@ class PantallaConjuntos extends StatelessWidget {
           await registrarLook(context, prendas: c.prendas, conjuntoId: c.id, nombre: c.nombre);
         case 'votar':
           await nuevaVotacion(context, con: c);
-        case 'nombre':
-          final control = TextEditingController(text: c.nombre);
-          final nuevo = await showDialog<String>(
-            context: context,
-            builder: (d) => AlertDialog(
-              title: const Text('Nombre del conjunto'),
-              content: TextField(controller: control, autofocus: true),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancelar')),
-                FilledButton(onPressed: () => Navigator.pop(d, control.text.trim()), child: const Text('Guardar')),
-              ],
-            ),
-          );
-          if (nuevo != null && nuevo.isNotEmpty) await repo.guardarConjunto(c..nombre = nuevo);
+        case 'editar':
+          await abrirCrearLook(context, editar: c);
         case 'eliminar':
           await repo.eliminarConjunto(c);
       }
@@ -84,6 +78,10 @@ class PantallaConjuntos extends StatelessWidget {
       appBar: AppBar(
         title: Text('Tus looks · ${datos.conjuntos.length}'),
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: FilledButton.tonalIcon(onPressed: () => abrirCrearLook(context), icon: const Icon(Icons.add), label: const Text('Crear')),
+          ),
           IconButton(
             tooltip: '¿Cuál me pongo? (votan tus amigos)',
             icon: const Icon(Icons.how_to_vote_outlined),
@@ -97,10 +95,11 @@ class PantallaConjuntos extends StatelessWidget {
         ],
       ),
       body: datos.conjuntos.isEmpty
-          ? const Vacio(
+          ? Vacio(
               icono: Icons.style_outlined,
-              titulo: 'Aún no tienes conjuntos',
-              texto: 'Pídele ideas al asesor y desliza a la derecha los que te gusten, o arma uno a mano.',
+              titulo: 'Aún no tienes looks',
+              texto: 'Arma el tuyo eligiendo prendas, o pídele ideas al asesor y guarda las que te gusten.',
+              accion: FilledButton.icon(onPressed: () => abrirCrearLook(context), icon: const Icon(Icons.add), label: const Text('Crear mi look')),
             )
           : GridView.builder(
               padding: const EdgeInsets.all(12),

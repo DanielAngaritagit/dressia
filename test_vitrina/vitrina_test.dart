@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:armario/estado.dart';
 import 'package:armario/modelos.dart';
+import 'package:armario/pantallas/crear_look.dart';
 import 'package:armario/pantallas/inicio.dart';
 import 'package:armario/pantallas/prenda.dart';
 import 'package:armario/servicios/armonia.dart';
@@ -143,4 +144,12 @@ void main() {
       Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: AvisoParecidas(prendas: parecidas(nueva, datos.prendas)))),
     );
   });
+
+  for (final (nombre, tamano, sel) in [('celular', celular, ['7', '3']), ('pc', pc, ['7', '3', '5']), ('celular_vacio', celular, <String>[])]) {
+    testWidgets('crear look · $nombre', (t) async {
+      final datos = _demo();
+      final editar = sel.isEmpty ? null : Conjunto(id: 'x', nombre: 'Prueba', prendas: sel);
+      await _capturar(t, 'crear_look_$nombre', tamano, Armario(datos: datos, child: PantallaCrearLook(editar: editar)));
+    });
+  }
 }

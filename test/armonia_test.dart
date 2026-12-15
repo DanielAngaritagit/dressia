@@ -35,4 +35,20 @@ void main() {
     expect(ColorPrenda.de('#EDE6D6')!.neutro, isTrue); // hueso
     expect(ColorPrenda.de('#C62828')!.neutro, isFalse);
   });
+
+  test('evaluarLook: combina, avisa choques y lo que falta', () {
+    final ok = evaluarLook([blanca, jean]);
+    expect(ok.bien, isTrue);
+    expect(ok.falta, 'Falta: calzado');
+    final choque = evaluarLook([
+      _p('a', Categoria.superior, 'camisa', '#C62828'),
+      _p('b', Categoria.inferior, 'pantalón', '#E8772E'),
+      _p('c', Categoria.calzado, 'tenis', '#2F5DA8'),
+    ]);
+    expect(choque.bien, isFalse);
+    expect(choque.falta, isNull);
+    final rojoMorado = evaluarLook([_p('a', Categoria.superior, 'camisa', '#C62828'), _p('b', Categoria.inferior, 'pantalón', '#6B3FA0')]);
+    expect(rojoMorado.texto, contains('no armonizan'));
+    expect(evaluarLook([blanca]).bien, isFalse);
+  });
 }
