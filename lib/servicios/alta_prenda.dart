@@ -18,6 +18,12 @@ Future<Uint8List?> recorteDe(Uint8List jpeg) async {
   return png == null ? null : await Imagenes.pngRecorte(png);
 }
 
+/// Foto extra (espalda, detalle…) sin fondo si se puede; si no, la misma foto.
+Future<Uint8List> fotoExtraSinFondo(Uint8List jpeg) async => await recorteDe(jpeg) ?? jpeg;
+
+/// 'png' si los bytes son PNG (recorte con transparencia), si no 'jpg'.
+String extensionDe(Uint8List b) => b.length > 3 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47 ? 'png' : 'jpg';
+
 /// Pide la ficha a la IA y la aplica a la prenda. Devuelve null si salió bien o el aviso para mostrar.
 /// Nunca lanza: la prenda se puede guardar aunque la IA falle.
 Future<String?> completarFicha(Prenda prenda, List<Uint8List> jpegsIA) async {
@@ -54,7 +60,7 @@ Future<void> guardarPrendaNueva(Prenda prenda, {required Uint8List original, Uin
     if (prenda.miniatura != null) subidas.add(prenda.miniatura!);
     prenda.fotosExtra = [];
     for (final e in extras) {
-      final ruta = await repo.subirFoto(e, carpeta: 'prendas', extension: 'jpg');
+      final ruta = await repo.subirFoto(e, carpeta: 'prendas', extension: extensionDe(e));
       subidas.add(ruta);
       prenda.fotosExtra = [...prenda.fotosExtra, ruta];
     }

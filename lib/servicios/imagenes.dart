@@ -117,7 +117,15 @@ img.Image _reducir(img.Image i, int lado) {
   return i.width >= i.height ? img.copyResize(i, width: lado) : img.copyResize(i, height: lado);
 }
 
-Uint8List _jpeg((Uint8List, int, int) a) => img.encodeJpg(_reducir(_orientada(a.$1), a.$2), quality: a.$3);
+Uint8List _jpeg((Uint8List, int, int) a) {
+  var i = _reducir(_orientada(a.$1), a.$2);
+  if (i.hasAlpha) {
+    // Prenda sin fondo (PNG): en JPEG lo transparente quedaría negro; se pone sobre blanco (mejor para la IA).
+    final fondo = img.Image(width: i.width, height: i.height)..clear(img.ColorRgb8(255, 255, 255));
+    i = img.compositeImage(fondo, i);
+  }
+  return img.encodeJpg(i, quality: a.$3);
+}
 
 Uint8List _png((Uint8List, int) a) {
   var i = _orientada(a.$1);

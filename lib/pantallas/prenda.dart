@@ -65,7 +65,7 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   final _prenda = Prenda(categoria: Categoria.superior, foto: '');
   String? _paso; // texto del proceso en curso
   String? _avisoIA;
-  bool _guardando = false;
+  bool _guardando = false, _procesandoExtra = false;
 
   @override
   void initState() {
@@ -124,11 +124,19 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   Future<void> _agregarExtra() async {
     final jpeg = await elegirFotoExtra(context);
     if (jpeg == null || !mounted) return;
-    final paraIA = await fotoParaIA(jpeg);
-    setState(() {
-      _extras.add(jpeg);
-      _extrasIA.add(paraIA);
-    });
+    setState(() => _procesandoExtra = true);
+    try {
+      // La IA ve la foto tal cual; la que se guarda y se muestra va sin fondo (si se puede).
+      final paraIA = await fotoParaIA(jpeg);
+      final guardar = await fotoExtraSinFondo(jpeg);
+      if (!mounted) return;
+      setState(() {
+        _extras.add(guardar);
+        _extrasIA.add(paraIA);
+      });
+    } finally {
+      if (mounted) setState(() => _procesandoExtra = false);
+    }
   }
 
   void _quitarExtra(int i) => setState(() {
@@ -258,7 +266,7 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text('${motivoFalloRecorte ?? 'No se pudo quitar el fondo.'} Se guardará la foto completa.', style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
                     ),
-                  TiraFotosExtra(fotos: _extras, alAgregar: _agregarExtra, alQuitar: _quitarExtra, ocupado: _guardando),
+                  TiraFotosExtra(fotos: _extras, alAgregar: _agregarExtra, alQuitar: _quitarExtra, ocupado: _guardando || _procesandoExtra),
                   if (_extras.isNotEmpty)
                     Align(
                       alignment: Alignment.centerLeft,
@@ -372,6 +380,19 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
       if (mounted) setState(() => _recortando = false);
     }
   }
+  Future<void> _quitarFondoExtras() async {
+    setState(() => _subiendoExtra = true);
+    try {
+      final n = await recortarFotosExtra(widget.prenda);
+      if (!mounted) return;
+      avisar(context, n > 0 ? 'Fondo quitado a $n ${n == 1 ? 'foto' : 'fotos'}.' : (motivoFalloRecorte ?? 'No se pudo quitar el fondo de esas fotos.'), error: n == 0);
+    } catch (_) {
+      if (mounted) avisar(context, 'No se pudo quitar el fondo. Revisa tu conexión.', error: true);
+    } finally {
+      if (mounted) setState(() => _subiendoExtra = false);
+    }
+  }
+
   int _versionFicha = 0; // cambia al aplicar una ficha nueva de la IA para redibujar el formulario
 
   /// Las fotos extra se guardan al momento (no esperan a «Guardar cambios»).
@@ -383,7 +404,8 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
     final repo = Repositorio.instancia;
     String? ruta;
     try {
-      ruta = await repo.subirFoto(jpeg, carpeta: 'prendas', extension: 'jpg');
+      final foto = await fotoExtraSinFondo(jpeg);
+      ruta = await repo.subirFoto(foto, carpeta: 'prendas', extension: extensionDe(foto));
       p.fotosExtra = [...p.fotosExtra, ruta];
       await repo.guardarFotosExtra(p);
     } catch (_) {
@@ -588,6 +610,15 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
               CombinaCon(base: p, armario: Armario.de(context).prendas, alAbrir: _abrirOtra),
               const SizedBox(height: 16),
               TiraFotosExtra(fotos: p.fotosExtra, alAgregar: _agregarExtra, alQuitar: _quitarExtra, ocupado: _subiendoExtra),
+              if (p.fotosExtra.any((r) => r.endsWith('.jpg')))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _subiendoExtra || _leyendo ? null : _quitarFondoExtras,
+                    icon: const Icon(Icons.auto_fix_high),
+                    label: const Text('Quitar el fondo a las fotos extra'),
+                  ),
+                ),
               const SizedBox(height: 4),
               Align(
                 alignment: Alignment.centerLeft,

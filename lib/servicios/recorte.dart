@@ -40,3 +40,35 @@ Future<bool> recortarPrendaGuardada(Prenda p) async {
   } catch (_) {}
   return true;
 }
+
+/// Quita el fondo a las fotos extra YA guardadas que aún lo tienen (las .jpg). Devuelve cuántas se lograron.
+Future<int> recortarFotosExtra(Prenda p) async {
+  final repo = Repositorio.instancia;
+  final nuevas = [...p.fotosExtra];
+  final viejas = <String>[], subidas = <String>[];
+  for (var i = 0; i < nuevas.length; i++) {
+    if (!nuevas[i].endsWith('.jpg')) continue;
+    final png = await quitarFondo(await repo.bajarFoto(nuevas[i]));
+    if (png == null) continue;
+    final ruta = await repo.subirFoto(await Imagenes.pngRecorte(png), carpeta: 'prendas', extension: 'png');
+    subidas.add(ruta);
+    viejas.add(nuevas[i]);
+    nuevas[i] = ruta;
+  }
+  if (subidas.isEmpty) return 0;
+  final antes = p.fotosExtra;
+  p.fotosExtra = nuevas;
+  try {
+    await repo.guardarFotosExtra(p);
+  } catch (_) {
+    p.fotosExtra = antes;
+    for (final r in subidas) {
+      repo.borrarFoto(r).ignore();
+    }
+    rethrow;
+  }
+  for (final v in viejas) {
+    repo.borrarFoto(v).ignore();
+  }
+  return subidas.length;
+}
