@@ -1,7 +1,8 @@
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../estado.dart';
 import '../modelos.dart';
@@ -17,6 +18,34 @@ import '../widgets/selector_color.dart';
 import '../widgets/sugerencias_color.dart';
 import 'crear_look.dart';
 import 'lote.dart';
+
+const _claveEligiendo = 'eligiendo_prenda';
+
+/// Se marca mientras la cámara/galería está abierta: si Android cierra la app por falta de memoria,
+/// al volver se sabe que la foto perdida era una prenda (y no, p. ej., la foto de perfil).
+Future<void> _marcarEligiendo(bool si) async {
+  final p = await SharedPreferences.getInstance();
+  si ? await p.setBool(_claveEligiendo, true) : await p.remove(_claveEligiendo);
+}
+
+/// Android: si la app se cerró con la cámara o la galería abierta, recupera la(s) foto(s) y sigue donde iba.
+Future<void> recuperarFotoPerdida(BuildContext context, DatosArmario datos) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  try {
+    final p = await SharedPreferences.getInstance();
+    if (p.getBool(_claveEligiendo) != true) return;
+    await p.remove(_claveEligiendo);
+    final r = await ImagePicker().retrieveLostData();
+    final archivos = r.files ?? const <XFile>[];
+    if (r.isEmpty || archivos.isEmpty || !context.mounted) return;
+    final bytes = await Future.wait(archivos.take(maxLote).map((x) => x.readAsBytes()));
+    if (!context.mounted) return;
+    avisar(context, 'Android cerró la app mientras tomabas la foto. La recuperé: sigue donde ibas.');
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Armario(datos: datos, child: bytes.length == 1 ? PantallaNuevaPrenda(fotoInicial: bytes.first) : PantallaLote(fotos: bytes)),
+    ));
+  } catch (_) {}
+}
 
 /// Agregar prenda: foto → fondo eliminado en el dispositivo → ficha automática con IA → revisar y guardar.
 class PantallaNuevaPrenda extends StatefulWidget {
@@ -46,7 +75,9 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   }
 
   Future<void> _elegir(ImageSource fuente) async {
+    await _marcarEligiendo(true);
     final x = await ImagePicker().pickImage(source: fuente, maxWidth: 2048, maxHeight: 2048, imageQuality: 92);
+    await _marcarEligiendo(false);
     if (x == null) return;
     await _procesar(await x.readAsBytes());
   }
@@ -122,7 +153,9 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
 
   /// Varias fotos de la galería → pantalla de lote.
   Future<void> _elegirVarias() async {
+    await _marcarEligiendo(true);
     final fotos = await ImagePicker().pickMultiImage(maxWidth: 2048, maxHeight: 2048, imageQuality: 92, limit: maxLote);
+    await _marcarEligiendo(false);
     if (fotos.isEmpty || !mounted) return;
     if (fotos.length == 1) {
       await _procesar(await fotos.first.readAsBytes());

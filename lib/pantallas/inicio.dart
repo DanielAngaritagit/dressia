@@ -45,6 +45,16 @@ class _InicioState extends State<Inicio> {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => Armario(datos: _datos, child: const PantallaNuevaPrenda())));
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.datosDePrueba == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) recuperarFotoPerdida(context, _datos);
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _datos.dispose();
     super.dispose();
