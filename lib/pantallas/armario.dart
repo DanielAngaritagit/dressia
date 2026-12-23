@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../estado.dart';
 import '../modelos.dart';
@@ -105,6 +106,36 @@ class _PantallaArmarioState extends State<PantallaArmario> {
     ),
   );
 
+  Future<void> _pedirNombre(Perfil p) async {
+    final control = TextEditingController();
+    final nuevo = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('¿Cómo te llamas?'),
+        content: TextField(
+          controller: control,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'Tu nombre o apodo'),
+          onSubmitted: (v) => Navigator.pop(d, v.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(d, control.text.trim()), child: const Text('Guardar')),
+        ],
+      ),
+    );
+    if (nuevo == null || nuevo.isEmpty || !mounted) return;
+    final antes = p.nombre;
+    try {
+      await Repositorio.instancia.guardarPerfil(p..nombre = nuevo);
+      if (mounted) setState(() {});
+    } catch (_) {
+      p.nombre = antes;
+      if (mounted) avisar(context, 'No se pudo guardar el nombre. Revisa tu conexión.', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final datos = Armario.de(context);
@@ -147,7 +178,11 @@ class _PantallaArmarioState extends State<PantallaArmario> {
     final sinFondo = datos.prendas.where((p) => p.fotoRecorte == null).toList();
     final enCesto = datos.prendas.where((p) => p.estado == 'cesto').length;
     final prestadas = datos.prendas.where((p) => p.estado == 'prestada').length;
-    final nombre = (datos.perfil?.nombre ?? '').trim().split(RegExp(r'[\s._]')).first;
+    String? correo;
+    try {
+      correo = Supabase.instance.client.auth.currentUser?.email;
+    } catch (_) {} // sin Supabase (vitrina de diseño)
+    final nombre = nombreParaSaludar(datos.perfil?.nombre, correo);
     final hoy = DateTime.now();
 
     return Scaffold(
@@ -173,8 +208,18 @@ class _PantallaArmarioState extends State<PantallaArmario> {
                         style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 2),
+                      if (nombre.isEmpty && datos.perfil != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                            onPressed: () => _pedirNombre(datos.perfil!),
+                            icon: const Icon(Icons.badge_outlined, size: 18),
+                            label: const Text('¿Cómo te llamas?'),
+                          ),
+                        ),
                       Text(
-                        nombre.isEmpty ? '¿Qué te pones hoy?' : 'Hola, ${nombre[0].toUpperCase()}${nombre.substring(1)}',
+                        nombre.isEmpty ? '¿Qué te pones hoy?' : 'Hola, $nombre',
                         style: (ancho ? t.textTheme.displaySmall : t.textTheme.headlineMedium),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,

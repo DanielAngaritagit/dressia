@@ -191,6 +191,17 @@ class Conjunto {
       {'nombre': nombre, 'ocasion': ocasion, 'prendas': prendas, 'explicacion': explicacion, 'origen': origen, 'prueba_foto': pruebaFoto};
 }
 
+/// Nombre para saludar, o '' si no hay uno real. Las cuentas viejas guardaban la parte del correo antes
+/// de la @ («juanperez» de juanperez@correo.com): eso no cuenta como nombre.
+String nombreParaSaludar(String? nombre, String? correo) {
+  final n = (nombre ?? '').trim();
+  if (n.isEmpty) return '';
+  final usuario = (correo ?? '').split('@').first.toLowerCase();
+  if (usuario.isNotEmpty && n.toLowerCase() == usuario) return '';
+  final primero = n.split(RegExp(r'\s+')).first;
+  return primero[0].toUpperCase() + primero.substring(1);
+}
+
 class Perfil {
   Perfil({required this.id, this.nombre, this.alturaCm, this.pesoKg, this.edad, this.genero, this.estilos = const [], this.fotoCuerpo, this.analisis, this.ciudad});
 

@@ -22,7 +22,7 @@ class PantallaPerfil extends StatefulWidget {
 }
 
 class _PantallaPerfilState extends State<PantallaPerfil> {
-  final _altura = TextEditingController(), _peso = TextEditingController(), _edad = TextEditingController(), _ciudad = TextEditingController();
+  final _altura = TextEditingController(), _peso = TextEditingController(), _edad = TextEditingController(), _ciudad = TextEditingController(), _nombre = TextEditingController();
   String? _genero;
   List<String> _estilos = [];
   String? _cargadoDe; // id del perfil ya volcado en el formulario
@@ -35,6 +35,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     _peso.text = p.pesoKg?.toString() ?? '';
     _edad.text = p.edad?.toString() ?? '';
     _ciudad.text = p.ciudad ?? '';
+    _nombre.text = nombreParaSaludar(p.nombre, Supabase.instance.client.auth.currentUser?.email).isEmpty ? '' : (p.nombre ?? '');
     _genero = p.genero;
     _estilos = [...p.estilos];
   }
@@ -46,7 +47,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       ..edad = int.tryParse(_edad.text)
       ..genero = _genero
       ..estilos = _estilos
-      ..ciudad = _ciudad.text.trim().isEmpty ? null : _ciudad.text.trim();
+      ..ciudad = _ciudad.text.trim().isEmpty ? null : _ciudad.text.trim()
+      ..nombre = _nombre.text.trim().isEmpty ? p.nombre : _nombre.text.trim();
     setState(() => _guardando = true);
     try {
       await Repositorio.instancia.guardarPerfil(p);
@@ -119,6 +121,12 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         );
 
     final datosCuerpo = seccion('Tus datos', [
+      TextField(
+        controller: _nombre,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Nombre', hintText: 'Cómo quieres que te salude la app'),
+      ),
+      const SizedBox(height: 12),
       Row(children: [
         Expanded(child: TextField(controller: _altura, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Altura', suffixText: 'cm'))),
         const SizedBox(width: 12),
