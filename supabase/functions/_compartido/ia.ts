@@ -51,11 +51,11 @@ export async function gemini<T>(opciones: {
   const clave = Deno.env.get("GEMINI_API_KEY")?.trim();
   if (!clave) throw new ErrorVisible("Falta configurar la clave de la IA (secreto GEMINI_API_KEY en Supabase).", 500);
 
-  // Google retira modelos con el tiempo: se prueba el configurado, luego el alias que siempre apunta al Flash vigente.
-  // Si el modelo está saturado (503), se pasa a Flash-Lite, que suele tener capacidad libre.
-  const modelos = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
+  // Google retira modelos con el tiempo y a veces satura uno solo: se prueba el configurado y luego otros
+  // (cada modelo tiene su propia capacidad y su propio límite gratuito). Los inexistentes (404) se saltan.
+  const modelos = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash",
+    "gemini-2.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
     .filter((m): m is string => !!m))];
-  const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
   const partes: unknown[] = (opciones.imagenes ?? []).map((i) => ({ inline_data: { mime_type: i.mime, data: i.base64 } }));
   partes.push({ text: opciones.texto });
@@ -74,31 +74,46 @@ export async function gemini<T>(opciones: {
 
   let r: Response | null = null;
   let detalle = "";
-  modelos: for (const modelo of modelos) {
-    // Hasta 2 intentos por modelo ante saturación temporal (503/500), con espera creciente.
-    for (let intento = 0; intento < 2; intento++) {
+  let saturado = false, limitado = false;
+  // Supabase corta la función a los ~150 s (error 504 sin explicación): se reserva margen para responder algo claro.
+  const limite = Date.now() + 100_000;
+  for (const modelo of modelos) {
+    const quedan = limite - Date.now();
+    if (quedan < 8_000) break;
+    const corte = new AbortController();
+    const reloj = setTimeout(() => corte.abort(), Math.min(45_000, quedan));
+    try {
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
         body: cuerpo,
+        signal: corte.signal,
       });
-      if (r.status === 404) {                        // modelo inexistente o retirado: probar el siguiente
-        detalle = await r.text();
-        console.warn(`Modelo ${modelo} no disponible: ${detalle.slice(0, 200)}`);
-        continue modelos;
-      }
-      if (r.status !== 503 && r.status !== 500) break modelos;
-      detalle = await r.text();
-      console.warn(`Modelo ${modelo} saturado (${r.status}), intento ${intento + 1}`);
-      await espera(1500 * (intento + 1));
+    } catch (e) {
+      // Google no respondió a tiempo (o se cortó la conexión): se pasa al siguiente modelo.
+      console.warn(`Modelo ${modelo} sin respuesta: ${e instanceof Error ? e.name : e}`);
+      saturado = true;
+      r = null;
+      continue;
+    } finally {
+      clearTimeout(reloj);
     }
+    if (r.status === 404 || r.status === 503 || r.status === 500 || r.status === 429) {
+      detalle = await r.text();
+      if (r.status === 429) limitado = true;
+      else if (r.status !== 404) saturado = true;
+      console.warn(`Modelo ${modelo} respondió ${r.status}: ${detalle.slice(0, 160)}`);
+      r = null;
+      continue;
+    }
+    break; // respuesta útil (o un error que no se arregla cambiando de modelo)
   }
-  if (!r) throw new Error("Sin modelos configurados.");
 
-  if (r.status === 503 || r.status === 500) {
-    throw new ErrorVisible("La IA de Google está saturada en este momento. Intenta de nuevo en un minuto.", 503);
+  if (!r) {
+    if (saturado) throw new ErrorVisible("La IA de Google está saturada en este momento. Intenta de nuevo en un minuto.", 503);
+    if (limitado) throw new ErrorVisible("La IA gratuita llegó a su límite por ahora. Intenta en unos minutos.", 429);
+    throw new Error("Ningún modelo de Gemini disponible: " + detalle.slice(0, 200));
   }
-  if (r.status === 429) throw new ErrorVisible("La IA gratuita está ocupada (límite por minuto o por día). Intenta en un momento.", 429);
   if (!r.ok) {
     detalle = detalle || await r.text();
     console.error(`Gemini respondió ${r.status}: ${detalle.slice(0, 600)}`);
