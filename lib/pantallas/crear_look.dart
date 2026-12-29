@@ -78,10 +78,10 @@ class _PantallaCrearLookState extends State<PantallaCrearLook> {
       if (!mounted) return;
       avisar(context, editar == null ? '«${datos.$1}» está en tus looks.' : 'Look actualizado.');
       Navigator.of(context).pop();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() => _guardando = false);
-        avisar(context, 'No se pudo guardar. Revisa tu conexión.', error: true);
+        avisar(context, 'No se pudo guardar. ${causaError(e)}', error: true);
       }
     }
   }

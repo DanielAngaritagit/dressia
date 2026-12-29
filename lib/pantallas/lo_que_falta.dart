@@ -70,8 +70,8 @@ class _PantallaLoQueFaltaState extends State<PantallaLoQueFalta> {
       });
     } on ErrorIA catch (e) {
       if (mounted) avisar(context, e.mensaje, error: true);
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo analizar. Revisa tu conexión.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo analizar. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _analizando = false);
     }

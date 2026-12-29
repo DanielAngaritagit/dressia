@@ -234,6 +234,8 @@ class _PantallaNuevaMaletaState extends State<PantallaNuevaMaleta> {
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => Armario(datos: datos, child: PantallaMaleta(maleta: m))));
     } on ErrorIA catch (e) {
       if (mounted) avisar(context, e.mensaje, error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo armar la maleta. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _armando = false);
     }
@@ -350,8 +352,10 @@ class _PantallaMaletaState extends State<PantallaMaleta> {
     setState(() => si ? m.marcadas.add(clave) : m.marcadas.remove(clave));
     try {
       await Repositorio.instancia.guardarMarcadas(m);
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo guardar. Revisa tu conexión.', error: true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => si ? m.marcadas.remove(clave) : m.marcadas.add(clave)); // que no parezca guardada
+      avisar(context, 'No se pudo guardar. ${causaError(e)}', error: true);
     }
   }
 

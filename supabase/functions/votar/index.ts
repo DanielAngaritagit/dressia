@@ -25,8 +25,9 @@ servir(async (req) => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });
-  const { data: v } = await db.from("votaciones").select("id, usuario, pregunta, opciones, cierra, elegida").eq("id", id)
+  const { data: v, error: errorV } = await db.from("votaciones").select("id, usuario, pregunta, opciones, cierra, elegida").eq("id", id)
     .maybeSingle<Votacion>();
+  if (errorV) throw new Error("No se pudo leer la votación: " + errorV.message); // no es lo mismo que «no existe»
   if (!v) throw new ErrorVisible("Esta votación no existe o ya fue borrada.", 404);
   const cerrada = v.elegida !== null || new Date(v.cierra).getTime() <= Date.now();
 
@@ -47,8 +48,9 @@ servir(async (req) => {
 
   // Prendas de las opciones (sólo del dueño de la votación) con su foto más liviana.
   const ids = [...new Set(v.opciones.flatMap((o) => o.prendas ?? []))].filter((x) => UUID.test(x));
-  const { data: prendas } = await db.from("prendas").select("id, nombre, categoria, foto, foto_recorte, miniatura")
+  const { data: prendas, error: errorP } = await db.from("prendas").select("id, nombre, categoria, foto, foto_recorte, miniatura")
     .eq("usuario", v.usuario).in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+  if (errorP) throw new Error("No se pudieron leer las prendas: " + errorP.message);
   const lista = prendas ?? [];
   const rutas = lista.map((p) => p.miniatura ?? p.foto_recorte ?? p.foto);
   const { data: firmadas } = rutas.length
@@ -63,7 +65,8 @@ servir(async (req) => {
   const usuarioCorreo = (dueno?.user?.email ?? "").split("@")[0].toLowerCase();
   const nombreDueno = (perfil?.nombre ?? "").trim();
   const nombrePublico = !nombreDueno || nombreDueno.toLowerCase() === usuarioCorreo ? "" : nombreDueno.split(/\s+/)[0];
-  const { data: votos } = await db.from("votos").select("opcion, votante, nombre, comentario").eq("votacion", id);
+  const { data: votos, error: errorVotos } = await db.from("votos").select("opcion, votante, nombre, comentario").eq("votacion", id);
+  if (errorVotos) throw new Error("No se pudieron leer los votos: " + errorVotos.message); // si no, se verían conteos en 0
   const mio = votante ? (votos ?? []).find((x) => x.votante === votante) : undefined;
   const conteo = v.opciones.map((_, i) => (votos ?? []).filter((x) => x.opcion === i).length);
   const verResultados = cerrada || !!mio; // antes de votar no se muestra quién va ganando (no influye)

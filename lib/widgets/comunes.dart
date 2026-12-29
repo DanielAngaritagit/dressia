@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../estado.dart';
 import '../modelos.dart';
@@ -229,4 +233,25 @@ void avisar(BuildContext context, String mensaje, {bool error = false}) {
       content: Text(mensaje),
       backgroundColor: error ? esquema.error : null,
     ));
+}
+
+/// Explica en palabras simples por qué falló algo (en vez de culpar siempre a la conexión) y lo deja en el log.
+String causaError(Object e) {
+  debugPrint('DRESSIA error: $e');
+  if (e is StorageException) {
+    final m = '${e.statusCode} ${e.message}'.toLowerCase();
+    if (m.contains('413') || m.contains('quota') || m.contains('exceed') || m.contains('too large')) {
+      return 'Se llenó el espacio de fotos o la foto pesa demasiado.';
+    }
+    return 'El servidor de fotos la rechazó (${e.message}).';
+  }
+  if (e is AuthException) return 'Tu sesión venció: cierra sesión y vuelve a entrar.';
+  if (e is PostgrestException) {
+    if (e.code == 'PGRST301' || e.code == '401') return 'Tu sesión venció: cierra sesión y vuelve a entrar.';
+    return 'El servidor rechazó los datos (${e.message}).';
+  }
+  if (e is FormatException) return 'Ese formato de imagen no es compatible; prueba con JPG o PNG.';
+  if (e is PlatformException) return 'Revisa el permiso de cámara o galería en los ajustes del teléfono.';
+  if (e is TimeoutException) return 'Tardó demasiado. Revisa tu conexión e intenta de nuevo.';
+  return 'Revisa tu conexión.';
 }

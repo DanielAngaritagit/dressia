@@ -84,8 +84,8 @@ class _PantallaArmarioState extends State<PantallaArmario> {
     try {
       await Repositorio.instancia.vaciarCesto();
       if (mounted) avisar(context, 'Todo lo del cesto está disponible otra vez.');
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo actualizar. Revisa tu conexión.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo actualizar. ${causaError(e)}', error: true);
     }
   }
 
@@ -130,9 +130,9 @@ class _PantallaArmarioState extends State<PantallaArmario> {
     try {
       await Repositorio.instancia.guardarPerfil(p..nombre = nuevo);
       if (mounted) setState(() {});
-    } catch (_) {
+    } catch (e) {
       p.nombre = antes;
-      if (mounted) avisar(context, 'No se pudo guardar el nombre. Revisa tu conexión.', error: true);
+      if (mounted) avisar(context, 'No se pudo guardar el nombre. ${causaError(e)}', error: true);
     }
   }
 
@@ -146,6 +146,11 @@ class _PantallaArmarioState extends State<PantallaArmario> {
         body: datos.error != null
             ? Vacio(icono: Icons.wifi_off_rounded, titulo: 'Sin conexión', texto: datos.error!)
             : const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (datos.prendas.isEmpty && datos.error != null) {
+      return Scaffold(
+        body: Vacio(icono: Icons.wifi_off_rounded, titulo: 'Sin conexión', texto: datos.error!),
       );
     }
     if (datos.prendas.isEmpty) {
@@ -263,6 +268,8 @@ class _PantallaArmarioState extends State<PantallaArmario> {
             return CustomScrollView(
               slivers: [
                 bloque(cabecera, arriba: 12),
+                if (datos.error != null)
+                  bloque(_Aviso(icono: Icons.wifi_off_rounded, texto: 'Sin conexión: muestro lo último guardado.')),
                 if (_buscando)
                   bloque(
                     TextField(

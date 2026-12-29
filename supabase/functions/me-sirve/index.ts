@@ -1,7 +1,7 @@
 // «¿Me sirve esta prenda?»: foto de una prenda que el usuario está pensando comprar → veredicto honesto
 // comparándola con su armario (combinaciones, duplicados) y con su colorimetría y tipo de cuerpo.
 // No guarda nada: sólo una consulta a Gemini.
-import { consumirCuota, ErrorVisible, gemini, imagenDe, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
+import { ErrorVisible, geminiConCuota, imagenDe, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
 import { contextoDe, esConjuntoValido, idsDe, type Prenda } from "../_compartido/armario.ts";
 
 const CATEGORIAS = ["superior", "inferior", "vestido", "abrigo", "calzado", "bolso", "accesorio", "joyeria"];
@@ -62,8 +62,7 @@ servir(async (req) => {
   const ctx = await contextoDe(supabase, uid, { todas: true });
   if (ctx.prendas.length < 3) throw new ErrorVisible("Agrega al menos 3 prendas a tu armario para poder compararla.");
 
-  await consumirCuota(supabase);
-  const r = await gemini<Respuesta>({
+  const r = await geminiConCuota<Respuesta>(supabase, uid, {
     instrucciones: "Eres un asesor de compras y estilista honesto. Tu trabajo es evitar compras que no se van a usar. " +
       "Analiza la prenda de la foto (la que se está pensando comprar) frente al armario real de la persona (inventario con códigos) y su perfil. " +
       "Criterios: 1) ¿Combina con varias prendas que ya tiene? Una prenda que arma muchos conjuntos nuevos vale más. " +

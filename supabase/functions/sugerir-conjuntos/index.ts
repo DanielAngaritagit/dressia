@@ -1,7 +1,7 @@
 // El asesor de moda: arma conjuntos SÓLO con prendas del armario del usuario, según la ocasión,
 // el clima (real del día si hay ciudad en el perfil), su perfil (cuerpo, paleta, estación de color),
 // lo que ya guardó o descartó antes y lo poco que ha usado cada prenda. Opcional: una prenda "ancla".
-import { consumirCuota, ErrorVisible, gemini, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
+import { ErrorVisible, geminiConCuota, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
 import { contextoDe, esConjuntoValido, idsDe } from "../_compartido/armario.ts";
 
 const ARMONIAS = ["monocromatica", "analoga", "complementaria", "triadica", "neutros_con_acento", "neutra"];
@@ -48,9 +48,8 @@ servir(async (req) => {
     ? `${ctx.clima.categoria} (hoy en ${ctx.clima.lugar}: ${ctx.clima.tmin}–${ctx.clima.tmax} °C, ${ctx.clima.lluvia} % de probabilidad de lluvia)`
     : (automatico ? "templado" : clima);
 
-  await consumirCuota(supabase);
   // Se piden algunas de más: la validación descarta las que no cumplen las reglas.
-  const { conjuntos } = await gemini<{ conjuntos: Propuesta[] }>({
+  const { conjuntos } = await geminiConCuota<{ conjuntos: Propuesta[] }>(supabase, uid, {
     instrucciones: "Eres un estilista experto en teoría del color, proporciones y códigos de vestimenta. " +
       "Armas conjuntos USANDO ÚNICAMENTE las prendas del inventario (por su código). Reglas: " +
       "1) cada conjunto tiene (superior + inferior) o (vestido); como máximo un calzado, un abrigo y un bolso; " +

@@ -40,7 +40,9 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     _estilos = [...p.estilos];
   }
 
-  Future<void> _guardar(Perfil p) async {
+  /// Devuelve false si no se pudo guardar (para no analizar con datos viejos).
+  Future<bool> _guardar(Perfil p) async {
+    final antes = (p.alturaCm, p.pesoKg, p.edad, p.genero, p.estilos, p.ciudad, p.nombre);
     p
       ..alturaCm = int.tryParse(_altura.text)
       ..pesoKg = double.tryParse(_peso.text.replaceAll(',', '.'))
@@ -53,30 +55,54 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     try {
       await Repositorio.instancia.guardarPerfil(p);
       if (mounted) avisar(context, 'Perfil guardado.');
-    } catch (_) {
-      if (mounted) avisar(context, 'Revisa los datos: altura 80–250 cm, peso 20–300 kg.', error: true);
+      return true;
+    } catch (e) {
+      // Se deshace en memoria: el resto de la app no debe usar datos que no quedaron guardados.
+      p
+        ..alturaCm = antes.$1
+        ..pesoKg = antes.$2
+        ..edad = antes.$3
+        ..genero = antes.$4
+        ..estilos = antes.$5
+        ..ciudad = antes.$6
+        ..nombre = antes.$7;
+      final datosMalos = e is PostgrestException && (e.code == '23514' || e.code == '22003');
+      if (mounted) {
+        avisar(
+          context,
+          datosMalos ? 'Revisa los datos: altura 80–250 cm, peso 20–300 kg.' : 'No se pudo guardar el perfil. ${causaError(e)}',
+          error: true,
+        );
+      }
+      return false;
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
   }
 
   Future<void> _foto(Perfil p) async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2048, maxHeight: 2048);
-    if (x == null) return;
+    final anterior = p.fotoCuerpo;
+    String? nueva;
     try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2048, maxHeight: 2048);
+      if (x == null) return;
       final jpeg = await Imagenes.jpeg(await x.readAsBytes(), lado: 1280);
-      final anterior = p.fotoCuerpo;
-      p.fotoCuerpo = await Repositorio.instancia.subirFoto(jpeg, carpeta: 'cuerpo', extension: 'jpg');
+      nueva = await Repositorio.instancia.subirFoto(jpeg, carpeta: 'cuerpo', extension: 'jpg');
+      p.fotoCuerpo = nueva;
       await Repositorio.instancia.guardarPerfil(p);
       if (anterior != null) Repositorio.instancia.borrarFoto(anterior).ignore();
       if (mounted) avisar(context, 'Foto actualizada.');
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo subir la foto.', error: true);
+    } catch (e) {
+      if (nueva != null) {
+        p.fotoCuerpo = anterior; // no apuntar a una foto que no quedó guardada en el perfil
+        Repositorio.instancia.borrarFoto(nueva).ignore();
+      }
+      if (mounted) avisar(context, 'No se pudo subir la foto. ${causaError(e)}', error: true);
     }
   }
 
   Future<void> _analizar(Perfil p) async {
-    await _guardar(p);
+    if (!await _guardar(p)) return;
     if (!p.completo) {
       if (mounted) avisar(context, 'Ingresa al menos tu altura y tu peso.', error: true);
       return;
@@ -92,8 +118,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       if (mounted) avisar(context, 'Análisis listo.');
     } on ErrorIA catch (e) {
       if (mounted) avisar(context, e.mensaje, error: true);
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo completar el análisis.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo completar el análisis. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _analizando = false);
     }

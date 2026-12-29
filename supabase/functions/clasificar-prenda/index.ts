@@ -1,5 +1,5 @@
 // Recibe la foto de una prenda y devuelve su ficha: categoría, colores, patrón, estilos, formalidad y clima.
-import { consumirCuota, gemini, imagenDe, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
+import { geminiConCuota, imagenDe, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
 
 const CATEGORIAS = ["superior", "inferior", "vestido", "abrigo", "calzado", "bolso", "accesorio", "joyeria"];
 const ESTILOS = ["casual", "formal", "deportivo", "elegante", "urbano", "bohemio", "minimalista", "clasico", "playero"];
@@ -28,14 +28,13 @@ const esquema = {
 };
 
 servir(async (req) => {
-  const { supabase } = await usuarioDe(req);
+  const { supabase, uid } = await usuarioDe(req);
   const cuerpo = await req.json().catch(() => ({}));
   // `imagenes`: varias fotos de la MISMA prenda (frente, espalda, detalle). `imagen`: versión anterior de la app.
   const fuentes: unknown[] = Array.isArray(cuerpo.imagenes) ? cuerpo.imagenes.slice(0, 4) : [cuerpo.imagen];
   const imgs = fuentes.map((x) => imagenDe(x)!);
-  await consumirCuota(supabase);
 
-  const ficha = await gemini<Record<string, unknown>>({
+  const ficha = await geminiConCuota<Record<string, unknown>>(supabase, uid, {
     instrucciones: "Eres un estilista profesional que cataloga prendas para un armario digital. " +
       "Responde sólo con datos observables en la foto, en español neutro. " +
       "Categorías: superior (camisetas, camisas, blusas, sacos de lana), inferior (pantalones, faldas, shorts), " +

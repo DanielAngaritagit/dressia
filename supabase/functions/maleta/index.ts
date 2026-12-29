@@ -1,6 +1,6 @@
 // Maleta inteligente: con el destino, las fechas, los planes y el tipo de equipaje, arma una cápsula de viaje
 // con TU ropa (looks por día que repiten prendas), según el clima real o estimado. Guarda el plan en «maletas».
-import { consumirCuota, ErrorVisible, gemini, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
+import { ErrorVisible, geminiConCuota, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
 import { climaViaje, contextoDe, esConjuntoValido, idsDe } from "../_compartido/armario.ts";
 
 const EQUIPAJES: Record<string, string> = {
@@ -69,8 +69,7 @@ servir(async (req) => {
   const clima = await climaViaje(destino, desde, hasta);
   const fechas = Array.from({ length: noches + 1 }, (_, i) => new Date(Date.parse(desde) + i * 864e5).toISOString().slice(0, 10));
 
-  await consumirCuota(supabase);
-  const r = await gemini<Respuesta>({
+  const r = await geminiConCuota<Respuesta>(supabase, uid, {
     instrucciones: "Eres un estilista experto en maletas de viaje (armario cápsula). Con el inventario REAL de la persona " +
       "(códigos p1, p2…), arma la maleta para su viaje y un look por día. Reglas: " +
       "1) sólo códigos del inventario; cada look de 'dias' usa sólo prendas de 'llevar' y es vestible " +

@@ -53,14 +53,14 @@ class _PantallaEstilistaState extends State<PantallaEstilista> {
       final r = await ServicioIA.instancia.estilista(_mensajes);
       if (!mounted) return;
       setState(() => _mensajes.add(MensajeChat(texto: r.texto, deUsuario: false, prendas: r.prendas, conjunto: r.conjunto)));
-    } on ErrorIA catch (e) {
+    } catch (e) {
       if (!mounted) return;
       // Se quita la pregunta para que pueda reenviarla tal cual.
       setState(() {
         _mensajes.removeLast();
         _texto.text = texto;
       });
-      avisar(context, e.mensaje, error: true);
+      avisar(context, e is ErrorIA ? e.mensaje : 'No se pudo enviar. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _pensando = false);
       _bajar();

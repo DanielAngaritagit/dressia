@@ -1,6 +1,6 @@
 // «Lo que me falta»: analiza el armario completo y propone las piezas que más combinaciones nuevas abrirían,
 // además de lo que sobra (duplicados). Una consulta a Gemini; no guarda nada en la base.
-import { consumirCuota, ErrorVisible, gemini, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
+import { ErrorVisible, geminiConCuota, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
 import { contextoDe, idsDe } from "../_compartido/armario.ts";
 
 const CATEGORIAS = ["superior", "inferior", "vestido", "abrigo", "calzado", "bolso", "accesorio", "joyeria"];
@@ -59,8 +59,7 @@ servir(async (req) => {
   const porCategoria: Record<string, number> = {};
   for (const p of ctx.prendas) porCategoria[p.categoria] = (porCategoria[p.categoria] ?? 0) + 1;
 
-  await consumirCuota(supabase);
-  const r = await gemini<Respuesta>({
+  const r = await geminiConCuota<Respuesta>(supabase, uid, {
     instrucciones: "Eres un estilista que planifica armarios cápsula: pocas prendas que combinan entre sí. " +
       "Analiza el inventario real de la persona (con códigos), sus estilos, su análisis de color y cuánto usa cada prenda ('usos'). " +
       "Propón las piezas que MÁS combinaciones nuevas abrirían con lo que ya tiene (prendas puente: neutros versátiles, " +

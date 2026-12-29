@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
 import '../modelos.dart';
 import 'ia.dart';
@@ -13,10 +13,7 @@ import 'repositorio.dart';
 Future<Uint8List> fotoParaIA(Uint8List jpeg) => Imagenes.jpeg(jpeg, lado: 768, calidad: 80);
 
 /// Prenda sin fondo (PNG recortado) o null si no se pudo.
-Future<Uint8List?> recorteDe(Uint8List jpeg) async {
-  final png = await quitarFondo(jpeg);
-  return png == null ? null : await Imagenes.pngRecorte(png);
-}
+Future<Uint8List?> recorteDe(Uint8List jpeg) => recortarFoto(jpeg);
 
 /// Foto extra (espalda, detalle…) sin fondo si se puede; si no, la misma foto.
 Future<Uint8List> fotoExtraSinFondo(Uint8List jpeg) async => await recorteDe(jpeg) ?? jpeg;
@@ -26,14 +23,23 @@ String extensionDe(Uint8List b) => b.length > 3 && b[0] == 0x89 && b[1] == 0x50 
 
 /// Pide la ficha a la IA y la aplica a la prenda. Devuelve null si salió bien o el aviso para mostrar.
 /// Nunca lanza: la prenda se puede guardar aunque la IA falle.
-Future<String?> completarFicha(Prenda prenda, List<Uint8List> jpegsIA) async {
-  try {
-    prenda.aplicarFicha(await ServicioIA.instancia.clasificar(jpegsIA));
-    return null;
-  } on ErrorIA catch (e) {
-    return e.mensaje;
-  } catch (_) {
-    return 'No se pudo reconocer la prenda; completa la ficha a mano.';
+/// Con [reintentar], si Google está saturado o al límite por minuto espera 20 s y prueba una vez más
+/// (el servidor no descuenta de la cuota las consultas que fallan).
+Future<String?> completarFicha(Prenda prenda, List<Uint8List> jpegsIA, {bool reintentar = false}) async {
+  for (var intento = 0; ; intento++) {
+    try {
+      prenda.aplicarFicha(await ServicioIA.instancia.clasificar(jpegsIA));
+      return null;
+    } on ErrorIA catch (e) {
+      if (reintentar && intento == 0 && e.pasajero) {
+        await Future<void>.delayed(const Duration(seconds: 20));
+        continue;
+      }
+      return e.mensaje;
+    } catch (e) {
+      debugPrint('completarFicha: $e');
+      return 'No se pudo reconocer la prenda; completa la ficha a mano.';
+    }
   }
 }
 

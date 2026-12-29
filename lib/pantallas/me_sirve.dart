@@ -54,8 +54,8 @@ class _PantallaMeSirveState extends State<PantallaMeSirve> {
       if (mounted) setState(() => _resultado = r);
     } on ErrorIA catch (e) {
       if (mounted) avisar(context, e.mensaje, error: true);
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo analizar. Revisa tu conexión.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo analizar. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _analizando = false);
     }

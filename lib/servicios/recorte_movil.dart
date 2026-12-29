@@ -6,6 +6,10 @@ import 'package:google_mlkit_subject_segmentation/google_mlkit_subject_segmentat
 const _canal = MethodChannel('dressia/recorte');
 Future<bool>? _preparando;
 
+/// Si una foto ya esperó la descarga del modelo sin éxito, las siguientes no vuelven a esperar 45 s cada una
+/// (en un lote de 10 serían 7 minutos): se guardan con fondo y se quita después.
+bool _esperaAgotada = false;
+
 /// Por qué falló el último recorte (para mostrarlo en vez de un «no se pudo» genérico).
 String? motivoFallo;
 
@@ -44,10 +48,12 @@ String _legible(String r) {
 Future<Uint8List?> quitarFondo(Uint8List bytes) async {
   if (!Platform.isAndroid) return null;
   // Al agregar una prenda no se espera la descarga completa: si tarda, se guarda con fondo y se quita después.
-  final listo = await preparar().timeout(const Duration(seconds: 45), onTimeout: () {
+  final listo = await preparar().timeout(Duration(seconds: _esperaAgotada ? 2 : 45), onTimeout: () {
+    _esperaAgotada = true;
     motivoFallo = 'El modelo para quitar fondos aún se está descargando. Quítalo después desde el armario.';
     return false;
   });
+  if (listo) _esperaAgotada = false;
   if (!listo) return null;
   final archivo = File('${Directory.systemTemp.path}/armario_${DateTime.now().microsecondsSinceEpoch}.jpg');
   final segmentador = SubjectSegmenter(
@@ -62,9 +68,14 @@ Future<Uint8List?> quitarFondo(Uint8List bytes) async {
     // Recién instalado, ML Kit a veces aún responde «waiting … to be downloaded»: se espera y se reintenta.
     for (var intento = 0; ; intento++) {
       try {
-        final resultado = await segmentador.processImage(InputImage.fromFilePath(archivo.path));
+        final resultado = await segmentador
+            .processImage(InputImage.fromFilePath(archivo.path))
+            .timeout(const Duration(seconds: 30)); // que una foto colgada no bloquee todo el lote
         final png = resultado.foregroundBitmap; // PNG con transparencia
-        if (png == null || png.isEmpty) motivoFallo = 'No encontré una prenda clara en la foto: prueba con una foto sobre fondo liso.';
+        if (png == null || png.isEmpty) {
+          motivoFallo = 'No encontré una prenda clara en la foto: prueba con una foto sobre fondo liso.';
+          return null;
+        }
         return png;
       } catch (e) {
         final descargando = e.toString().toLowerCase().contains('download');

@@ -1,6 +1,6 @@
 // Chat con el estilista: preguntas libres ("¿qué me pongo para una boda en la playa?") respondidas
 // con las prendas REALES del armario del usuario, su perfil, su paleta y el clima de hoy.
-import { consumirCuota, ErrorVisible, gemini, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
+import { ErrorVisible, geminiConCuota, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
 import { contextoDe, esConjuntoValido, idsDe } from "../_compartido/armario.ts";
 
 interface Mensaje { rol: "user" | "model"; texto: string }
@@ -38,9 +38,8 @@ servir(async (req) => {
   while (limpios.length && limpios[0].rol !== "user") limpios.shift();
 
   const ctx = await contextoDe(supabase, uid, { clima: true });
-  await consumirCuota(supabase);
-
-  const r = await gemini<Respuesta>({
+  
+  const r = await geminiConCuota<Respuesta>(supabase, uid, {
     instrucciones: "Eres el estilista personal del usuario dentro de la app DRESSIA. Conoces su armario completo (inventario con códigos), " +
       "su perfil (cuerpo, estación de color, paleta, metales) y el clima de hoy. Reglas: " +
       "recomienda SOLO prendas que existan en el inventario y ponlas en 'prendas'; si le falta algo para lo que pide, dilo y sugiere qué tipo de prenda comprar. " +

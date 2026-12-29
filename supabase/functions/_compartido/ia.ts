@@ -12,8 +12,11 @@ export function respuesta(datos: unknown, estado = 200): Response {
   return new Response(JSON.stringify(datos), { status: estado, headers: { ...cors, "Content-Type": "application/json" } });
 }
 
+/** Error con mensaje para el usuario. `codigo` es estable (la app decide por él, no por el texto). */
 export class ErrorVisible extends Error {
-  constructor(mensaje: string, public estado = 400) { super(mensaje); }
+  constructor(mensaje: string, public estado = 400, public codigo?: "saturada" | "limite_minuto" | "cuota_dia" | "respuesta_incompleta") {
+    super(mensaje);
+  }
 }
 
 /** Cliente de Supabase que actúa COMO el usuario (respeta las reglas de seguridad de la base). */
@@ -33,7 +36,29 @@ export async function consumirCuota(supabase: SupabaseClient): Promise<void> {
   const limite = Number(Deno.env.get("IA_LIMITE_DIARIO") ?? "60");
   const { data, error } = await supabase.rpc("consumir_ia", { limite });
   if (error) throw new Error("No se pudo registrar el uso de IA: " + error.message);
-  if (data !== true) throw new ErrorVisible(`Llegaste al límite de ${limite} consultas de IA por hoy. Vuelve mañana.`, 429);
+  if (data !== true) throw new ErrorVisible(`Llegaste al límite de ${limite} consultas de IA por hoy. Vuelve mañana.`, 429, "cuota_dia");
+}
+
+/** Devuelve la consulta a la cuota (Gemini falló: no es culpa del usuario). Con la clave de servicio. */
+async function devolverCuota(uid: string): Promise<void> {
+  try {
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { error } = await admin.rpc("devolver_ia", { u: uid });
+    if (error) console.error("No se pudo devolver la cuota de IA:", error.message);
+  } catch (e) {
+    console.error("No se pudo devolver la cuota de IA:", e);
+  }
+}
+
+/** Descuenta la cuota, consulta a Gemini y, si Gemini falla, devuelve la consulta. */
+export async function geminiConCuota<T>(supabase: SupabaseClient, uid: string, opciones: Parameters<typeof gemini>[0]): Promise<T> {
+  await consumirCuota(supabase);
+  try {
+    return await gemini<T>(opciones);
+  } catch (e) {
+    await devolverCuota(uid);
+    throw e;
+  }
 }
 
 export interface Imagen { mime: string; base64: string }
@@ -110,8 +135,8 @@ export async function gemini<T>(opciones: {
   }
 
   if (!r) {
-    if (saturado) throw new ErrorVisible("La IA de Google está saturada en este momento. Intenta de nuevo en un minuto.", 503);
-    if (limitado) throw new ErrorVisible("La IA gratuita llegó a su límite por ahora. Intenta en unos minutos.", 429);
+    if (saturado) throw new ErrorVisible("La IA de Google está saturada en este momento. Intenta de nuevo en un minuto.", 503, "saturada");
+    if (limitado) throw new ErrorVisible("La IA gratuita llegó a su límite por ahora. Intenta en unos minutos.", 429, "limite_minuto");
     throw new Error("Ningún modelo de Gemini disponible: " + detalle.slice(0, 200));
   }
   if (!r.ok) {
@@ -128,9 +153,16 @@ export async function gemini<T>(opciones: {
     throw new ErrorVisible(`La IA respondió con error ${r.status}${mensaje ? `: ${mensaje.slice(0, 200)}` : ""}.`, 502);
   }
   const datos = await r.json();
-  const texto = datos?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+  const candidato = datos?.candidates?.[0];
+  const texto = candidato?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
   if (!texto) throw new ErrorVisible("La IA no devolvió respuesta (puede haber bloqueado la imagen). Prueba con otra foto.", 422);
-  return JSON.parse(texto) as T;
+  try {
+    return JSON.parse(texto) as T;
+  } catch {
+    // Respuesta cortada (MAX_TOKENS) o bloqueada a mitad (SAFETY): se explica en vez de un «error interno».
+    console.error(`Gemini devolvió JSON inválido (finishReason=${candidato?.finishReason}): ${texto.slice(0, 300)}`);
+    throw new ErrorVisible("La IA devolvió una respuesta incompleta. Intenta de nuevo.", 502, "respuesta_incompleta");
+  }
 }
 
 /** Envoltura común: CORS, método, errores legibles para la app. */
@@ -141,7 +173,7 @@ export function servir(manejador: (req: Request) => Promise<Response>) {
     try {
       return await manejador(req);
     } catch (e) {
-      if (e instanceof ErrorVisible) return respuesta({ error: e.message }, e.estado);
+      if (e instanceof ErrorVisible) return respuesta({ error: e.message, ...(e.codigo ? { codigo: e.codigo } : {}) }, e.estado);
       console.error(e);
       return respuesta({ error: "Error interno al consultar la IA." }, 500);
     }

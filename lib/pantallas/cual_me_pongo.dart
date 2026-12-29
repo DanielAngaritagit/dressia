@@ -186,8 +186,8 @@ class _PantallaNuevaVotacionState extends State<PantallaNuevaVotacion> {
       Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => Armario(datos: datos, child: PantallaResultados(id: id)),
       ));
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo crear la votación. Revisa tu conexión.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo crear la votación. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _creando = false);
     }

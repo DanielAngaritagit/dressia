@@ -9,6 +9,7 @@ import '../servicios/alta_prenda.dart';
 import '../servicios/armonia.dart';
 import '../servicios/recorte.dart';
 import '../servicios/imagenes.dart';
+import '../widgets/comunes.dart';
 import '../widgets/sugerencias_color.dart';
 import 'prenda.dart';
 
@@ -24,12 +25,13 @@ class _Item {
   final prenda = Prenda(categoria: Categoria.superior, foto: '');
   var estado = _Estado.espera;
   String? aviso;
+  bool falloGuardar = false;
 
   Uint8List? get vista => recorte ?? original;
   bool get pendiente => estado == _Estado.lista || estado == _Estado.revisar;
 
-  /// Aún sin guardar (si sale de la pantalla, se pierde).
-  bool get sinGuardar => estado != _Estado.guardada && estado != _Estado.error;
+  /// Aún sin guardar (si sale de la pantalla, se pierde). Las que ya se están guardando terminan solas.
+  bool get sinGuardar => estado != _Estado.guardada && estado != _Estado.error && estado != _Estado.guardando;
 }
 
 /// Agregar varias prendas a la vez: cada foto se procesa (fondo + ficha de la IA) y se GUARDA SOLA apenas
@@ -48,6 +50,7 @@ class _PantallaLoteState extends State<PantallaLote> {
   bool _procesando = true;
   Future<void> _colaGuardado = Future.value(); // se guardan de a una, en orden
   String? _sinIA; // si se acabó la cuota del día, no se sigue consultando
+  bool _salio = false; // el usuario salió: lo que aún no estaba guardándose NO se guarda (así se le dijo)
 
   @override
   void initState() {
@@ -63,7 +66,7 @@ class _PantallaLoteState extends State<PantallaLote> {
     for (final it in List.of(_items)) {
       final original = Completer<Uint8List?>();
       final fondo = colaFondo = colaFondo.then((_) async {
-        if (!mounted || !_items.contains(it)) return original.complete(null);
+        if (_salio || !mounted || !_items.contains(it)) return original.complete(null);
         setState(() => it.estado = _Estado.procesando);
         try {
           it.original = await Imagenes.jpeg(it.entrada);
@@ -76,7 +79,7 @@ class _PantallaLoteState extends State<PantallaLote> {
       });
       final ficha = colaIA = colaIA.then((_) async {
         final o = await original.future;
-        if (o == null || !mounted || !_items.contains(it)) return;
+        if (o == null || _salio || !mounted || !_items.contains(it)) return;
         try {
           it.aviso = _sinIA ?? await _fichaConReintento(it.prenda, await fotoParaIA(o));
           if (it.aviso != null && it.aviso!.contains('por hoy')) _sinIA = it.aviso; // cuota diaria agotada
@@ -91,7 +94,7 @@ class _PantallaLoteState extends State<PantallaLote> {
   }
 
   Future<void> _terminar(_Item it) async {
-    if (!_items.contains(it)) return;
+    if (_salio || !_items.contains(it)) return;
     if (it.original == null) {
       it
         ..estado = _Estado.error
@@ -112,23 +115,19 @@ class _PantallaLoteState extends State<PantallaLote> {
         await guardarPrendaNueva(it.prenda, original: it.original!, recorte: it.recorte);
         it
           ..estado = _Estado.guardada
+          ..falloGuardar = false
           ..aviso = null;
-      } catch (_) {
+      } catch (e) {
         it
           ..estado = _Estado.lista
-          ..aviso = 'No se pudo guardar (¿conexión?). Tócala para reintentar.';
+          ..falloGuardar = true
+          ..aviso = 'No se pudo guardar. ${causaError(e)} Tócala para reintentar.';
       }
       if (mounted) setState(() {});
     });
   }
 
-  /// Si Google está saturado o al límite por minuto, espera un poco y lo intenta una vez más.
-  Future<String?> _fichaConReintento(Prenda p, Uint8List jpegIA) async {
-    final aviso = await completarFicha(p, [jpegIA]);
-    if (aviso == null || !(aviso.contains('ocupada') || aviso.contains('saturada'))) return aviso;
-    await Future<void>.delayed(const Duration(seconds: 20));
-    return completarFicha(p, [jpegIA]);
-  }
+  Future<String?> _fichaConReintento(Prenda p, Uint8List jpegIA) => completarFicha(p, [jpegIA], reintentar: true);
 
   Future<void> _revisar(_Item it) async {
     final datos = Armario.de(context);
@@ -155,12 +154,14 @@ class _PantallaLoteState extends State<PantallaLote> {
     final sinGuardar = _items.where((x) => x.sinGuardar).length;
     if (sinGuardar == 0) return true;
     final guardadas = _items.where((x) => x.estado == _Estado.guardada).length;
+    final guardando = _items.where((x) => x.estado == _Estado.guardando).length;
     final salir = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
         title: const Text('¿Salir sin guardar?'),
         content: Text(
           '${guardadas > 0 ? 'Las $guardadas ya guardadas quedan en tu armario. ' : ''}'
+          '${guardando > 0 ? '${guardando == 1 ? 'La que se está guardando termina' : 'Las $guardando que se están guardando terminan'} sola${guardando == 1 ? '' : 's'}. ' : ''}'
           'Si sales ahora, ${sinGuardar == 1 ? 'se pierde 1 prenda que aún no se guarda' : 'se pierden $sinGuardar prendas que aún no se guardan'}.',
         ),
         actions: [
@@ -169,6 +170,7 @@ class _PantallaLoteState extends State<PantallaLote> {
         ],
       ),
     );
+    if (salir == true) _salio = true;
     return salir == true;
   }
 
@@ -179,6 +181,8 @@ class _PantallaLoteState extends State<PantallaLote> {
     final guardadas = _items.where((x) => x.estado == _Estado.guardada).length;
     final enCurso = _items.where((x) => x.estado == _Estado.espera || x.estado == _Estado.procesando || x.estado == _Estado.guardando).length;
     final porRevisar = _items.where((x) => x.estado == _Estado.revisar).length;
+    final noGuardadas = _items.where((x) => x.falloGuardar && x.estado == _Estado.lista).length;
+    final ilegibles = _items.where((x) => x.estado == _Estado.error).length;
 
     return PopScope(
       canPop: false,
@@ -204,7 +208,12 @@ class _PantallaLoteState extends State<PantallaLote> {
                               ? 'Procesando $hechas de ${_items.length}. Cada prenda se guarda sola apenas queda lista.'
                               : porRevisar > 0
                               ? 'Toca las marcadas con «Revisar» para completar su ficha y guardarlas.'
-                              : '$guardadas ${guardadas == 1 ? 'prenda quedó' : 'prendas quedaron'} en tu armario. Puedes corregirlas desde ahí.',
+                              : [
+                                  '$guardadas ${guardadas == 1 ? 'prenda quedó' : 'prendas quedaron'} en tu armario.',
+                                  if (noGuardadas > 0) '$noGuardadas no se ${noGuardadas == 1 ? 'pudo' : 'pudieron'} guardar: tócala${noGuardadas == 1 ? '' : 's'} para reintentar.',
+                                  if (ilegibles > 0) '$ilegibles ${ilegibles == 1 ? 'foto no se pudo' : 'fotos no se pudieron'} leer.',
+                                  if (noGuardadas == 0 && ilegibles == 0) 'Puedes corregirlas desde ahí.',
+                                ].join(' '),
                           style: t.textTheme.titleSmall,
                         ),
                         const SizedBox(height: 8),

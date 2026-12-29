@@ -31,20 +31,35 @@ Future<void> _marcarEligiendo(bool si) async {
 /// Android: si la app se cerró con la cámara o la galería abierta, recupera la(s) foto(s) y sigue donde iba.
 Future<void> recuperarFotoPerdida(BuildContext context, DatosArmario datos) async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  final SharedPreferences p;
   try {
-    final p = await SharedPreferences.getInstance();
+    p = await SharedPreferences.getInstance();
     if (p.getBool(_claveEligiendo) != true) return;
-    await p.remove(_claveEligiendo);
+  } catch (_) {
+    return; // sin preferencias no hay nada que recuperar
+  }
+  try {
     final r = await ImagePicker().retrieveLostData();
+    if (r.exception != null) throw r.exception!;
     final archivos = r.files ?? const <XFile>[];
-    if (r.isEmpty || archivos.isEmpty || !context.mounted) return;
+    if (r.isEmpty || archivos.isEmpty) {
+      await p.remove(_claveEligiendo);
+      return;
+    }
     final bytes = await Future.wait(archivos.take(maxLote).map((x) => x.readAsBytes()));
+    // La marca se borra sólo con las fotos ya leídas: si algo falla antes, se reintenta al volver a abrir.
+    await p.remove(_claveEligiendo);
     if (!context.mounted) return;
     avisar(context, 'Android cerró la app mientras tomabas la foto. La recuperé: sigue donde ibas.');
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => Armario(datos: datos, child: bytes.length == 1 ? PantallaNuevaPrenda(fotoInicial: bytes.first) : PantallaLote(fotos: bytes)),
     ));
-  } catch (_) {}
+  } catch (e) {
+    await p.remove(_claveEligiendo).catchError((_) => false); // no insistir en cada arranque
+    if (context.mounted) {
+      avisar(context, 'Android cerró la app mientras tomabas la foto y no pude recuperarla. Tómala de nuevo. (${causaError(e)})', error: true);
+    }
+  }
 }
 
 /// Agregar prenda: foto → fondo eliminado en el dispositivo → ficha automática con IA → revisar y guardar.
@@ -75,11 +90,19 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   }
 
   Future<void> _elegir(ImageSource fuente) async {
-    await _marcarEligiendo(true);
-    final x = await ImagePicker().pickImage(source: fuente, maxWidth: 2048, maxHeight: 2048, imageQuality: 92);
-    await _marcarEligiendo(false);
-    if (x == null) return;
-    await _procesar(await x.readAsBytes());
+    Uint8List bytes;
+    try {
+      await _marcarEligiendo(true);
+      final x = await ImagePicker().pickImage(source: fuente, maxWidth: 2048, maxHeight: 2048, imageQuality: 92);
+      if (x == null) return;
+      bytes = await x.readAsBytes();
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo usar la ${fuente == ImageSource.camera ? 'cámara' : 'galería'}. ${causaError(e)}', error: true);
+      return;
+    } finally {
+      await _marcarEligiendo(false);
+    }
+    await _procesar(bytes);
   }
 
   Future<void> _procesar(Uint8List bytes) async {
@@ -122,7 +145,13 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   }
 
   Future<void> _agregarExtra() async {
-    final jpeg = await elegirFotoExtra(context);
+    final Uint8List? jpeg;
+    try {
+      jpeg = await elegirFotoExtra(context);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo usar esa foto. ${causaError(e)}', error: true);
+      return;
+    }
     if (jpeg == null || !mounted) return;
     setState(() => _procesandoExtra = true);
     try {
@@ -134,6 +163,8 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
         _extras.add(guardar);
         _extrasIA.add(paraIA);
       });
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo agregar la foto. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _procesandoExtra = false);
     }
@@ -152,8 +183,8 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
       if (!mounted) return;
       avisar(context, '«${_prenda.titulo}» quedó en tu armario.');
       Navigator.of(context).pop();
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo guardar. Revisa tu conexión.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo guardar. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -161,16 +192,23 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
 
   /// Varias fotos de la galería → pantalla de lote.
   Future<void> _elegirVarias() async {
-    await _marcarEligiendo(true);
-    final fotos = await ImagePicker().pickMultiImage(maxWidth: 2048, maxHeight: 2048, imageQuality: 92, limit: maxLote);
-    await _marcarEligiendo(false);
-    if (fotos.isEmpty || !mounted) return;
-    if (fotos.length == 1) {
-      await _procesar(await fotos.first.readAsBytes());
+    final List<XFile> fotos;
+    final List<Uint8List> bytes;
+    try {
+      await _marcarEligiendo(true);
+      fotos = await ImagePicker().pickMultiImage(maxWidth: 2048, maxHeight: 2048, imageQuality: 92, limit: maxLote);
+      bytes = await Future.wait(fotos.take(maxLote).map((x) => x.readAsBytes()));
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo abrir la galería. ${causaError(e)}', error: true);
+      return;
+    } finally {
+      await _marcarEligiendo(false);
+    }
+    if (bytes.isEmpty || !mounted) return;
+    if (bytes.length == 1) {
+      await _procesar(bytes.first);
       return;
     }
-    final bytes = await Future.wait(fotos.take(maxLote).map((x) => x.readAsBytes()));
-    if (!mounted) return;
     if (fotos.length > maxLote) avisar(context, 'Tomé las primeras $maxLote fotos (máximo por tanda).');
     final datos = Armario.de(context);
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => Armario(datos: datos, child: PantallaLote(fotos: bytes))));
@@ -180,7 +218,24 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final foto = _recorte ?? _original;
-    return Scaffold(
+    return PopScope(
+      canPop: _original == null || _guardando,
+      onPopInvokedWithResult: (salio, _) async {
+        if (salio) return;
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('¿Salir sin guardar?'),
+            content: const Text('Esta prenda todavía no está en tu armario.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Seguir editando')),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Salir')),
+            ],
+          ),
+        );
+        if (ok == true && context.mounted) Navigator.of(context).pop();
+      },
+      child: Scaffold(
       appBar: AppBar(title: const Text('Nueva prenda')),
       body: SafeArea(
         child: LayoutBuilder(builder: (context, c) {
@@ -303,6 +358,7 @@ class _PantallaNuevaPrendaState extends State<PantallaNuevaPrenda> {
           );
         }),
       ),
+      ),
     );
   }
 }
@@ -319,6 +375,27 @@ class PantallaDetallePrenda extends StatefulWidget {
 
 class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
   bool _guardando = false, _subiendoExtra = false, _leyendo = false, _recortando = false;
+
+  /// La prenda es la misma que muestra todo el armario: si se sale sin guardar (o el guardado falla),
+  /// se devuelve la ficha a como estaba, para no mostrar en otras pantallas cambios que no existen.
+  late Map<String, dynamic> _respaldo;
+  bool _guardado = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _respaldo = widget.prenda.aMapa();
+  }
+
+  @override
+  void dispose() {
+    if (!_guardado) {
+      widget.prenda
+        ..aplicarFicha(_respaldo)
+        ..favorita = _respaldo['favorita'] as bool;
+    }
+    super.dispose();
+  }
 
   /// Disponible / en el cesto / prestada: se guarda al momento.
   Future<void> _cambiarEstado(String estado) async {
@@ -353,13 +430,13 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
     });
     try {
       await Repositorio.instancia.guardarEstado(p);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         p.estado = antes.$1;
         p.prestadaA = antes.$2;
       });
-      avisar(context, 'No se pudo cambiar el estado. Revisa tu conexión.', error: true);
+      avisar(context, 'No se pudo cambiar el estado. ${causaError(e)}', error: true);
     }
   }
 
@@ -374,8 +451,8 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
         ok ? 'Fondo quitado.' : 'No se pudo quitar el fondo de esta foto. Prueba con otra sobre un fondo liso y con buena luz.',
         error: !ok,
       );
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo quitar el fondo. Revisa tu conexión.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo quitar el fondo. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _recortando = false);
     }
@@ -386,8 +463,8 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
       final n = await recortarFotosExtra(widget.prenda);
       if (!mounted) return;
       avisar(context, n > 0 ? 'Fondo quitado a $n ${n == 1 ? 'foto' : 'fotos'}.' : (motivoFalloRecorte ?? 'No se pudo quitar el fondo de esas fotos.'), error: n == 0);
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo quitar el fondo. Revisa tu conexión.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo quitar el fondo. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _subiendoExtra = false);
     }
@@ -398,7 +475,13 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
   /// Las fotos extra se guardan al momento (no esperan a «Guardar cambios»).
   Future<void> _agregarExtra() async {
     final p = widget.prenda;
-    final jpeg = await elegirFotoExtra(context);
+    final Uint8List? jpeg;
+    try {
+      jpeg = await elegirFotoExtra(context);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo usar esa foto. ${causaError(e)}', error: true);
+      return;
+    }
     if (jpeg == null || !mounted) return;
     setState(() => _subiendoExtra = true);
     final repo = Repositorio.instancia;
@@ -408,12 +491,12 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
       ruta = await repo.subirFoto(foto, carpeta: 'prendas', extension: extensionDe(foto));
       p.fotosExtra = [...p.fotosExtra, ruta];
       await repo.guardarFotosExtra(p);
-    } catch (_) {
+    } catch (e) {
       if (ruta != null) {
         p.fotosExtra = p.fotosExtra.where((r) => r != ruta).toList();
         repo.borrarFoto(ruta).ignore();
       }
-      if (mounted) avisar(context, 'No se pudo subir la foto.', error: true);
+      if (mounted) avisar(context, 'No se pudo subir la foto. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _subiendoExtra = false);
     }
@@ -458,8 +541,8 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
       avisar(context, 'Ficha actualizada. Revísala y toca «Guardar cambios».');
     } on ErrorIA catch (e) {
       if (mounted) avisar(context, e.mensaje, error: true);
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo actualizar la ficha. Revisa tu conexión.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo actualizar la ficha. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _leyendo = false);
     }
@@ -469,12 +552,13 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
     setState(() => _guardando = true);
     try {
       await Repositorio.instancia.actualizarPrenda(widget.prenda);
+      _guardado = true;
       if (mounted) {
         avisar(context, 'Cambios guardados.');
         Navigator.of(context).pop();
       }
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo guardar. Revisa tu conexión.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo guardar. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -496,8 +580,8 @@ class _PantallaDetallePrendaState extends State<PantallaDetallePrenda> {
     try {
       await Repositorio.instancia.eliminarPrenda(widget.prenda);
       if (mounted) Navigator.of(context).pop();
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo eliminar.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo eliminar. ${causaError(e)}', error: true);
     }
   }
 

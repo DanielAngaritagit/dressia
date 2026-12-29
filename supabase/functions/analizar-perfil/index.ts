@@ -1,6 +1,6 @@
 // Análisis de estilo personal: tipo de cuerpo, subtono, paleta de colores y siluetas que favorecen.
 // Usa los datos del perfil y, si existe, la foto de cuerpo completo. Guarda el resultado en perfiles.analisis.
-import { consumirCuota, ErrorVisible, gemini, imagenDe, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
+import { ErrorVisible, geminiConCuota, imagenDe, respuesta, servir, usuarioDe } from "../_compartido/ia.ts";
 
 const esquema = {
   type: "OBJECT",
@@ -35,8 +35,7 @@ servir(async (req) => {
   if (error || !perfil) throw new ErrorVisible("Completa tu perfil antes del análisis.");
   if (!perfil.altura_cm || !perfil.peso_kg) throw new ErrorVisible("Ingresa tu altura y tu peso para el análisis.");
 
-  await consumirCuota(supabase);
-  const analisis = await gemini<Record<string, unknown>>({
+  const analisis = await geminiConCuota<Record<string, unknown>>(supabase, uid, {
     instrucciones: "Eres asesor de imagen y colorimetría. Tu tono es respetuoso, positivo y práctico: " +
       "nunca juzgues el cuerpo ni sugieras cambiarlo, sólo cómo vestirlo para que la persona se sienta bien. " +
       "Si hay foto, úsala para el subtono de piel, el contraste y las proporciones; si no, básate en los datos. " +

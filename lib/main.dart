@@ -10,11 +10,22 @@ import 'servicios/recordatorio.dart';
 import 'servicios/recorte.dart';
 import 'tema.dart';
 
+/// Para avisar de errores sin capturar desde fuera de cualquier pantalla.
+final avisosGlobales = GlobalKey<ScaffoldMessengerState>();
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Si algo falla al dibujarse, mostrar un aviso legible (con el detalle para reportarlo)
   // en vez del recuadro gris que Flutter pone en modo publicado.
   ErrorWidget.builder = (detalles) => _Fallo(detalles.exceptionAsString());
+  // Errores que nadie capturó (p. ej. en un botón): antes se perdían en silencio en la versión publicada.
+  PlatformDispatcher.instance.onError = (error, pila) {
+    debugPrint('Error sin capturar: $error\n$pila');
+    avisosGlobales.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('Algo falló: $error'), behavior: SnackBarBehavior.floating));
+    return true;
+  };
   // Licencias de las tipografías incluidas (aparecen en «Licencias» de la app).
   LicenseRegistry.addLicense(() async* {
     for (final (paquete, archivo) in [('Inter', 'OFL-Inter.txt'), ('Bricolage Grotesque', 'OFL-BricolageGrotesque.txt')]) {
@@ -37,6 +48,7 @@ class AppArmario extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      scaffoldMessengerKey: avisosGlobales,
       title: 'DRESSIA',
       debugShowCheckedModeBanner: false,
       // Calendarios, selectores de fecha y textos del sistema en español

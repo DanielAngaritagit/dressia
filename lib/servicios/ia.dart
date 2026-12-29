@@ -1,14 +1,21 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../modelos.dart';
 
 /// Error de la IA con un mensaje apto para mostrar al usuario.
 class ErrorIA implements Exception {
-  ErrorIA(this.mensaje);
+  ErrorIA(this.mensaje, {this.codigo});
   final String mensaje;
+
+  /// Código estable del servidor: saturada | limite_minuto | cuota_dia | respuesta_incompleta (o null).
+  final String? codigo;
+
+  /// Vale la pena reintentar en unos segundos (Google saturado o al límite por minuto, no la cuota del día).
+  bool get pasajero => codigo == 'saturada' || codigo == 'limite_minuto' || codigo == 'respuesta_incompleta';
   @override
   String toString() => mensaje;
 }
@@ -21,13 +28,31 @@ class ServicioIA {
   Future<Map<String, dynamic>> _llamar(String funcion, Map<String, dynamic> cuerpo) async {
     try {
       final r = await Supabase.instance.client.functions.invoke(funcion, body: cuerpo);
-      return Map<String, dynamic>.from(r.data as Map);
+      final datos = r.data;
+      if (datos is! Map) throw ErrorIA('La IA respondió algo inesperado. Intenta de nuevo.');
+      return Map<String, dynamic>.from(datos);
+    } on ErrorIA {
+      rethrow;
     } on FunctionException catch (e) {
       final detalle = e.details;
       final mensaje = detalle is Map && detalle['error'] != null ? detalle['error'].toString() : null;
-      throw ErrorIA(mensaje ?? 'La IA no respondió (código ${e.status}). Intenta de nuevo.');
+      final codigo = detalle is Map ? detalle['codigo']?.toString() : null;
+      throw ErrorIA(mensaje ?? 'La IA no respondió (código ${e.status}). Intenta de nuevo.', codigo: codigo);
+    } on TimeoutException {
+      throw ErrorIA('La IA tardó demasiado en responder. Intenta de nuevo.', codigo: 'saturada');
     } catch (e) {
+      debugPrint('IA $funcion: $e');
       throw ErrorIA('Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.');
+    }
+  }
+
+  /// Convierte la respuesta; si llega con otra forma, avisa como error de la IA (no como «sin conexión» ni en silencio).
+  T _leer<T>(String funcion, T Function() f) {
+    try {
+      return f();
+    } catch (e) {
+      debugPrint('IA $funcion: respuesta con otra forma: $e');
+      throw ErrorIA('La IA respondió algo inesperado. Intenta de nuevo.', codigo: 'respuesta_incompleta');
     }
   }
 
@@ -82,10 +107,10 @@ class ServicioIA {
     int cantidad = 6,
   }) async {
     final r = await _llamar('sugerir-conjuntos', {'ancla': ancla, 'ocasion': ocasion, 'clima': clima, 'cantidad': cantidad});
-    return (
+    return _leer('sugerir-conjuntos', () => (
       conjuntos: (r['conjuntos'] as List).map((c) => Conjunto.desdeMapa(Map<String, dynamic>.from(c as Map))..origen = 'ia').toList(),
       clima: r['clima'] as String?,
-    );
+    ));
   }
 
   /// Chat con el estilista: recibe la conversación y devuelve la respuesta, las prendas que menciona
@@ -94,12 +119,14 @@ class ServicioIA {
     final r = await _llamar('estilista', {
       'mensajes': [for (final m in conversacion) {'rol': m.deUsuario ? 'user' : 'model', 'texto': m.texto}],
     });
-    final c = r['conjunto'] as Map?;
-    return RespuestaEstilista(
-      texto: r['respuesta'] as String? ?? '',
-      prendas: [for (final id in (r['prendas'] as List? ?? [])) id.toString()],
-      conjunto: c == null ? null : Conjunto(nombre: c['nombre'] as String? ?? 'Idea del estilista', prendas: [for (final id in c['prendas'] as List) id.toString()], origen: 'ia'),
-    );
+    return _leer('estilista', () {
+      final c = r['conjunto'] as Map?;
+      return RespuestaEstilista(
+        texto: r['respuesta'] as String? ?? '',
+        prendas: [for (final id in (r['prendas'] as List? ?? [])) id.toString()],
+        conjunto: c == null ? null : Conjunto(nombre: c['nombre'] as String? ?? 'Idea del estilista', prendas: [for (final id in c['prendas'] as List) id.toString()], origen: 'ia'),
+      );
+    });
   }
 }
 

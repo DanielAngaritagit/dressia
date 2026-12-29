@@ -1,5 +1,6 @@
 // Contexto que comparten el asesor (sugerir-conjuntos) y el chat (estilista):
 // inventario con códigos cortos, perfil + análisis, clima real del día e historial de gustos.
+import { ErrorVisible } from "./ia.ts";
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 export interface Prenda {
@@ -120,7 +121,7 @@ export async function contextoDe(
   const haceUnaSemana = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
   const [prendasR, perfilR, conjuntosR, valoracionesR, usosR] = await Promise.all([
     consultaPrendas.limit(300),
-    supabase.from("perfiles").select("altura_cm, peso_kg, edad, genero, estilos, analisis, ciudad").eq("id", uid).single(),
+    supabase.from("perfiles").select("altura_cm, peso_kg, edad, genero, estilos, analisis, ciudad").eq("id", uid).maybeSingle(),
     supabase.from("conjuntos").select("prendas").eq("usuario", uid).order("creado", { ascending: false }).limit(30),
     supabase.from("valoraciones").select("prendas, gusta").eq("usuario", uid).eq("gusta", false)
       .order("creado", { ascending: false }).limit(40),
@@ -128,6 +129,15 @@ export async function contextoDe(
     supabase.from("usos").select("prendas").eq("usuario", uid).gte("fecha", haceUnaSemana).limit(30),
   ]);
   if (prendasR.error) throw new Error(prendasR.error.message);
+  // Sin perfil (colorimetría, cuerpo, ciudad) la IA aconsejaría a ciegas: mejor fallar con un mensaje claro.
+  if (perfilR.error) {
+    console.error("contextoDe perfiles:", perfilR.error.message);
+    throw new ErrorVisible("No se pudo leer tu perfil. Intenta de nuevo en un momento.", 500);
+  }
+  // El historial y los gustos sólo afinan la sugerencia: si fallan se sigue, pero queda en el log.
+  for (const [tabla, r] of [["conjuntos", conjuntosR], ["valoraciones", valoracionesR], ["usos", usosR]] as const) {
+    if (r.error) console.error(`contextoDe ${tabla}:`, r.error.message);
+  }
 
   const prendas = (prendasR.data ?? []) as Prenda[];
   // Códigos cortos (p1, p2…) en lugar de UUID: menos tokens y menos errores de la IA al copiarlos.

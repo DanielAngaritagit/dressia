@@ -11,7 +11,10 @@ class DatosArmario extends ChangeNotifier {
     final r = Repositorio.instancia;
     _subs = [
       r.prendas().listen((v) {
-        _cambiar(() => prendas = v);
+        _cambiar(() {
+          prendas = v;
+          cargado = true;
+        });
         if (!_miniaturasRevisadas) {
           _miniaturasRevisadas = true;
           r.completarMiniaturas(v).ignore();
@@ -19,7 +22,7 @@ class DatosArmario extends ChangeNotifier {
       }, onError: _error),
       r.conjuntos().listen((v) => _cambiar(() => conjuntos = v), onError: _error),
       r.perfil().listen((v) => _cambiar(() => perfil = v), onError: _error),
-      r.usos().listen((v) => _cambiar(() => usos = v), onError: (_) {}),
+      r.usos().listen((v) => _cambiar(() => usos = v), onError: _error),
       // Lo que cambia desde este dispositivo se relee al instante.
       r.cambios.listen(_releer),
     ];
@@ -37,8 +40,14 @@ class DatosArmario extends ChangeNotifier {
     try {
       switch (tabla) {
         case 'prendas':
+          // Varias relecturas pueden ir a la vez (lote): sólo vale la última, para que una respuesta vieja no pise a la nueva.
+          final n = ++_lecturaPrendas;
           final v = await r.leerPrendas();
-          _cambiar(() => prendas = v);
+          if (n != _lecturaPrendas) return;
+          _cambiar(() {
+            prendas = v;
+            cargado = true;
+          });
         case 'conjuntos':
           final v = await r.leerConjuntos();
           _cambiar(() => conjuntos = v);
@@ -49,8 +58,10 @@ class DatosArmario extends ChangeNotifier {
           final v = await r.leerPerfil();
           _cambiar(() => perfil = v);
       }
-    } catch (_) {
-      // Sin conexión: Realtime lo pondrá al día cuando vuelva.
+    } catch (e) {
+      // Sin conexión: Realtime lo pondrá al día cuando vuelva; se avisa con la franja de "sin conexión".
+      debugPrint('releer $tabla: $e');
+      _error(e);
     }
   }
 
@@ -58,8 +69,10 @@ class DatosArmario extends ChangeNotifier {
   List<Conjunto> conjuntos = [];
   Perfil? perfil;
   List<Uso> usos = []; // historial, del más reciente al más antiguo
+  /// true cuando ya llegaron las prendas (no basta con que llegue el perfil u otra tabla).
   bool cargado = false;
   String? error;
+  int _lecturaPrendas = 0;
   late final List<StreamSubscription<dynamic>> _subs;
   bool _miniaturasRevisadas = false;
 
@@ -87,7 +100,6 @@ class DatosArmario extends ChangeNotifier {
 
   void _cambiar(VoidCallback f) {
     f();
-    cargado = true;
     error = null;
     notifyListeners();
   }

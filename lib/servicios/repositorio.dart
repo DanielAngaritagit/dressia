@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../modelos.dart';
@@ -143,8 +143,14 @@ class Repositorio {
   /// Registra un look en el historial y suma un uso a cada prenda (sirve para sugerir lo que menos usas).
   Future<void> registrarUso(Uso u, List<Prenda> armario) async {
     await _db.from('usos').insert(u.aMapa());
-    await _sumarUsos(u.prendas, armario, 1);
     _cambios.add('usos');
+    try {
+      await _sumarUsos(u.prendas, armario, 1);
+    } catch (e) {
+      // El look YA quedó anotado: no se lanza el error, o el usuario reintentaría y quedaría duplicado.
+      // Sólo el conteo de usos de alguna prenda queda una vez por debajo.
+      debugPrint('registrarUso: no se sumaron los usos: $e');
+    }
   }
 
   /// Borra un look del historial y descuenta ese uso de cada prenda.

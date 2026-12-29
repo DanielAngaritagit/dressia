@@ -102,8 +102,8 @@ class _TarjetaConjuntoHoyState extends State<TarjetaConjuntoHoy> {
       await _guardarLocal();
     } on ErrorIA catch (e) {
       _error = e.mensaje;
-    } catch (_) {
-      _error = 'No se pudo armar tu conjunto de hoy. Revisa tu conexión.';
+    } catch (e) {
+      _error = 'No se pudo armar tu conjunto de hoy. ${causaError(e)}';
     } finally {
       if (mounted) setState(() => _pensando = false);
     }

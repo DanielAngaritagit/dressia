@@ -67,12 +67,15 @@ class _PantallaAsesorState extends State<PantallaAsesor> {
     });
     try {
       final r = await ServicioIA.instancia.sugerirConjuntos(ancla: _ancla, ocasion: _ocasion, clima: _climaEfectivo);
+      if (!mounted) return;
       setState(() {
         _propuestas = r.conjuntos;
         _climaHoy = r.clima;
       });
     } on ErrorIA catch (e) {
       if (mounted) avisar(context, e.mensaje, error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudieron armar conjuntos. ${causaError(e)}', error: true);
     } finally {
       if (mounted) setState(() => _pensando = false);
     }

@@ -106,8 +106,8 @@ Future<bool> registrarLook(
     );
     if (context.mounted) avisar(context, 'Anotado en tu historial (${_fechaLarga(cuando)}).');
     return true;
-  } catch (_) {
-    if (context.mounted) avisar(context, 'No se pudo anotar. Revisa tu conexión.', error: true);
+  } catch (e) {
+    if (context.mounted) avisar(context, 'No se pudo anotar. ${causaError(e)}', error: true);
     return false;
   }
 }
@@ -189,8 +189,8 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     if (ok != true || !mounted) return;
     try {
       await Repositorio.instancia.eliminarUso(u, Armario.de(context).prendas);
-    } catch (_) {
-      if (mounted) avisar(context, 'No se pudo quitar. Revisa tu conexión.', error: true);
+    } catch (e) {
+      if (mounted) avisar(context, 'No se pudo quitar. ${causaError(e)}', error: true);
     }
   }
 
