@@ -144,13 +144,23 @@ class _PantallaArmarioState extends State<PantallaArmario> {
     if (!datos.cargado) {
       return Scaffold(
         body: datos.error != null
-            ? Vacio(icono: Icons.wifi_off_rounded, titulo: 'Sin conexión', texto: datos.error!)
+            ? Vacio(
+                icono: Icons.wifi_off_rounded,
+                titulo: 'Sin conexión',
+                texto: 'No pude leer tu armario. Revisa tu internet.',
+                accion: FilledButton.tonal(onPressed: datos.reintentar, child: const Text('Reintentar')),
+              )
             : const Center(child: CircularProgressIndicator()),
       );
     }
     if (datos.prendas.isEmpty && datos.error != null) {
       return Scaffold(
-        body: Vacio(icono: Icons.wifi_off_rounded, titulo: 'Sin conexión', texto: datos.error!),
+        body: Vacio(
+                icono: Icons.wifi_off_rounded,
+                titulo: 'Sin conexión',
+                texto: 'No pude leer tu armario. Revisa tu internet.',
+                accion: FilledButton.tonal(onPressed: datos.reintentar, child: const Text('Reintentar')),
+              ),
       );
     }
     if (datos.prendas.isEmpty) {
@@ -269,7 +279,11 @@ class _PantallaArmarioState extends State<PantallaArmario> {
               slivers: [
                 bloque(cabecera, arriba: 12),
                 if (datos.error != null)
-                  bloque(_Aviso(icono: Icons.wifi_off_rounded, texto: 'Sin conexión: muestro lo último guardado.')),
+                  bloque(_Aviso(
+                    icono: Icons.wifi_off_rounded,
+                    texto: datos.error!,
+                    accion: TextButton(onPressed: datos.reintentar, child: const Text('Reintentar')),
+                  )),
                 if (_buscando)
                   bloque(
                     TextField(

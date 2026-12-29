@@ -19,10 +19,10 @@ class DatosArmario extends ChangeNotifier {
           _miniaturasRevisadas = true;
           r.completarMiniaturas(v).ignore();
         }
-      }, onError: _error),
-      r.conjuntos().listen((v) => _cambiar(() => conjuntos = v), onError: _error),
-      r.perfil().listen((v) => _cambiar(() => perfil = v), onError: _error),
-      r.usos().listen((v) => _cambiar(() => usos = v), onError: _error),
+      }, onError: (Object e) => _falloEnVivo('prendas', e)),
+      r.conjuntos().listen((v) => _cambiar(() => conjuntos = v), onError: (Object e) => _falloEnVivo('conjuntos', e)),
+      r.perfil().listen((v) => _cambiar(() => perfil = v), onError: (Object e) => _falloEnVivo('perfiles', e)),
+      r.usos().listen((v) => _cambiar(() => usos = v), onError: (Object e) => _falloEnVivo('usos', e)),
       // Lo que cambia desde este dispositivo se relee al instante.
       r.cambios.listen(_releer),
     ];
@@ -59,11 +59,22 @@ class DatosArmario extends ChangeNotifier {
           _cambiar(() => perfil = v);
       }
     } catch (e) {
-      // Sin conexión: Realtime lo pondrá al día cuando vuelva; se avisa con la franja de "sin conexión".
+      // La lectura directa también falló: ahora sí no hay conexión. Realtime lo pondrá al día cuando vuelva.
       debugPrint('releer $tabla: $e');
-      _error(e);
+      error = 'Sin conexión: muestro lo último guardado.';
+      notifyListeners();
     }
   }
+
+  /// La conexión en vivo (Realtime) se corta a ratos, p. ej. al volver de segundo plano, y se recupera sola.
+  /// No se avisa por eso: se lee la tabla directamente y sólo si ESO falla se muestra «sin conexión».
+  void _falloEnVivo(String tabla, Object e) {
+    debugPrint('en vivo $tabla: $e');
+    _releer(tabla);
+  }
+
+  /// Botón «Reintentar» de la franja de sin conexión.
+  Future<void> reintentar() => Future.wait([for (final t in ['prendas', 'conjuntos', 'perfiles', 'usos']) _releer(t)]);
 
   List<Prenda> prendas = [];
   List<Conjunto> conjuntos = [];
@@ -101,11 +112,6 @@ class DatosArmario extends ChangeNotifier {
   void _cambiar(VoidCallback f) {
     f();
     error = null;
-    notifyListeners();
-  }
-
-  void _error(Object e) {
-    error = 'Sin conexión con el armario. Revisa tu internet.';
     notifyListeners();
   }
 
