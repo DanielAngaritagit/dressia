@@ -58,6 +58,11 @@ servir(async (req) => {
   const porId = new Map(lista.map((p) => [p.id, p]));
 
   const { data: perfil } = await db.from("perfiles").select("nombre").eq("id", v.usuario).maybeSingle();
+  // Las cuentas viejas guardaban como nombre la parte del correo antes de la @: eso NO se muestra a extraños.
+  const { data: dueno } = await db.auth.admin.getUserById(v.usuario);
+  const usuarioCorreo = (dueno?.user?.email ?? "").split("@")[0].toLowerCase();
+  const nombreDueno = (perfil?.nombre ?? "").trim();
+  const nombrePublico = !nombreDueno || nombreDueno.toLowerCase() === usuarioCorreo ? "" : nombreDueno.split(/\s+/)[0];
   const { data: votos } = await db.from("votos").select("opcion, votante, nombre, comentario").eq("votacion", id);
   const mio = votante ? (votos ?? []).find((x) => x.votante === votante) : undefined;
   const conteo = v.opciones.map((_, i) => (votos ?? []).filter((x) => x.opcion === i).length);
@@ -65,7 +70,7 @@ servir(async (req) => {
 
   return respuesta({
     pregunta: v.pregunta,
-    de: (perfil?.nombre ?? "").split(/[\s._]/)[0] || "Tu amigo",
+    de: nombrePublico || "Tu amigo",
     cierra: v.cierra,
     cerrada,
     elegida: v.elegida,
