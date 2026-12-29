@@ -150,7 +150,11 @@ class _BarraFlotante extends StatelessWidget {
       );
     }
 
-    return SafeArea(
+    // Como la barra de navegación de Material: las etiquetas crecen hasta 130 % (más no caben en 5 botones);
+    // el lector de pantalla igual lee el nombre completo de cada sección.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: SafeArea(
       minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       child: Container(
         height: 70,
@@ -183,6 +187,7 @@ class _BarraFlotante extends StatelessWidget {
           item(2),
           item(3),
         ]),
+      ),
       ),
     );
   }

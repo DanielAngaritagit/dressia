@@ -107,11 +107,12 @@ ThemeData temaArmario() {
       iconTheme: const IconThemeData(color: Color(0xFF8C7A9C), size: 18),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
     ),
+    // Borde de los campos #766388: contraste ≥ 3:1 con el fondo y las tarjetas (WCAG 1.4.11), para que se vea dónde escribir.
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Paleta.control,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFF4A3760))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFF4A3760))),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFF766388))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFF766388))),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Paleta.lila, width: 2)),
       errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFFFFB4AB))),
       labelStyle: const TextStyle(color: Paleta.suave),

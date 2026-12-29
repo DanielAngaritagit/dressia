@@ -60,11 +60,17 @@ DatosArmario _demo() {
   );
 }
 
-Future<void> _capturar(WidgetTester t, String nombre, Size tamano, Widget pantalla, {String? tocar}) async {
+Future<void> _capturar(WidgetTester t, String nombre, Size tamano, Widget pantalla, {String? tocar, double letra = 1}) async {
   t.view.physicalSize = tamano;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: temaArmario(), home: pantalla));
+  await t.pumpWidget(MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: temaArmario(),
+    // letra > 1: texto agrandado desde la accesibilidad del teléfono (WCAG 1.4.4, hasta 200 %).
+    builder: (c, hijo) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(letra)), child: hijo!),
+    home: pantalla,
+  ));
   await t.pump(const Duration(milliseconds: 600));
   if (tocar != null) {
     await t.tap(find.bySemanticsLabel(tocar).last);
@@ -152,4 +158,24 @@ void main() {
       await _capturar(t, 'crear_look_$nombre', tamano, Armario(datos: datos, child: PantallaCrearLook(editar: editar)));
     });
   }
+
+  // Letra grande (200 %) en un celular pequeño: nada debe cortarse ni desbordarse.
+  const pequeno = Size(360, 780);
+  group('letra al 200 %', () {
+    testWidgets('armario', (t) async => _capturar(t, 'letra200_armario', pequeno, Inicio(datosDePrueba: _demo()), letra: 2));
+    for (final seccion in ['Looks', 'Asesor', 'Tú']) {
+      testWidgets(seccion, (t) async => _capturar(t, 'letra200_${seccion.toLowerCase()}', pequeno, Inicio(datosDePrueba: _demo()), tocar: seccion, letra: 2));
+    }
+    testWidgets('sesión', (t) async => _capturar(t, 'letra200_sesion', pequeno, const PantallaSesion(), letra: 2));
+    testWidgets('detalle', (t) async {
+      final datos = _demo();
+      await _capturar(t, 'letra200_detalle', const Size(360, 2600),
+          Armario(datos: datos, child: PantallaDetallePrenda(prenda: datos.prendas.firstWhere((p) => p.id == '7'), alArmarCon: (_) {})), letra: 2);
+    });
+    testWidgets('crear look', (t) async {
+      final datos = _demo();
+      await _capturar(t, 'letra200_crear_look', pequeno,
+          Armario(datos: datos, child: PantallaCrearLook(editar: Conjunto(id: 'x', nombre: 'Prueba', prendas: ['7', '3']))), letra: 2);
+    });
+  });
 }

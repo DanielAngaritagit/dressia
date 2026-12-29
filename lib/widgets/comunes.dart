@@ -164,7 +164,7 @@ class CollageConjunto extends StatelessWidget {
     final prendas = Armario.de(context).prendasDe(conjunto);
     final esquema = Theme.of(context).colorScheme;
     if (prendas.isEmpty) {
-      return Center(child: Text('Prendas eliminadas', style: TextStyle(color: esquema.outline)));
+      return Center(child: Text('Prendas eliminadas', style: TextStyle(color: esquema.onSurfaceVariant)));
     }
     // 1–2 prendas: una columna; 3–4: 2×2; 5–6: 3 columnas (antes la quinta quedaba cortada)
     final columnas = prendas.length <= 2 ? 1 : (prendas.length <= 4 ? 2 : 3);

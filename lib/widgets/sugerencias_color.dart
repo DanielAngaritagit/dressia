@@ -48,8 +48,9 @@ class MiniPrenda extends StatelessWidget {
   }
 }
 
-Widget _fila(List<Widget> hijos) => SizedBox(
-  height: 158,
+/// Alto de la fila: la foto es fija y los textos crecen con el tamaño de letra del teléfono (accesibilidad).
+Widget _fila(BuildContext context, List<Widget> hijos) => SizedBox(
+  height: 110 + MediaQuery.textScalerOf(context).scale(48),
   child: ListView.separated(
     scrollDirection: Axis.horizontal,
     itemCount: hijos.length,
@@ -93,7 +94,7 @@ class AvisoParecidas extends StatelessWidget {
               style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onTertiaryContainer),
             ),
             const SizedBox(height: 8),
-            _fila([for (final p in prendas) MiniPrenda(prenda: p, detalle: p.colores.firstOrNull, onTap: alAbrir == null ? null : () => alAbrir!(p))]),
+            _fila(context, [for (final p in prendas) MiniPrenda(prenda: p, detalle: p.colores.firstOrNull, onTap: alAbrir == null ? null : () => alAbrir!(p))]),
           ],
         ),
       ),
@@ -140,7 +141,7 @@ class CombinaCon extends StatelessWidget {
         ),
         if (lista.isNotEmpty) ...[
           const SizedBox(height: 10),
-          _fila([for (final c in lista) MiniPrenda(prenda: c.prenda, detalle: c.motivo, onTap: alAbrir == null ? null : () => alAbrir!(c.prenda))]),
+          _fila(context, [for (final c in lista) MiniPrenda(prenda: c.prenda, detalle: c.motivo, onTap: alAbrir == null ? null : () => alAbrir!(c.prenda))]),
         ],
       ],
     );
